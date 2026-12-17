@@ -197,55 +197,61 @@
       window.__earlyProfile = profile;
 
       var releaseMedia;
-            var starting = false;
-            window.__earlyMediaPromise = new Promise(function (resolve) { releaseMedia = resolve; });
-      
-            window.__start = function () {
-              if (starting) return;
-              var btn = document.getElementById('startBtn');
-              var msg = document.getElementById('startMsg');
-              var md = navigator.mediaDevices;
-              if (!md || !md.getUserMedia) {
-                msg.textContent = 'यह लिंक Chrome या Safari में खोलें।';
-                return;
-              }
-              starting = true;
-              btn.disabled = true;
-              btn.textContent = 'शुरू हो रहा है…';
-              msg.textContent = '';
-              md.getUserMedia({
-                video: {
-                  facingMode: { ideal: 'user' },
-                  width: { ideal: profile.width },
-                  height: { ideal: profile.height },
-                  frameRate: { ideal: profile.frameRate }
-                },
-                audio: {
-                  echoCancellation: window.__AUDIO_FX,
-                  noiseSuppression: window.__AUDIO_FX,
-                  autoGainControl: window.__AUDIO_FX,
-                  sampleRate: profile.audioSampleRate
-                }
-              }).catch(function (err) {
-                if (err.name === 'NotAllowedError') throw err;
-                return md.getUserMedia({ video: true, audio: true });
-              }).then(function (stream) {
-                document.getElementById('startGate').remove();
-                releaseMedia(stream);
-              }).catch(function (err) {
-                starting = false;
-                btn.disabled = false;
-                btn.textContent = 'फिर कोशिश करें';
-                if (err.name === 'NotAllowedError') {
-                  msg.textContent = 'अनुमति बंद है। ऊपर पते के पास 🔒 या सेटिंग दबाएँ, कैमरा और माइक चालू करें, फिर कोशिश करें।';
-                } else if (err.name === 'NotFoundError') {
-                  msg.textContent = 'कैमरा या माइक नहीं मिला।';
-                } else {
-                  msg.textContent = 'कैमरा या माइक शुरू नहीं हुआ। दूसरे ऐप बंद करके फिर कोशिश करें।';
-                }
-              });
-            };
-    })();
+                  var starting = false;
+                  window.__earlyMediaPromise = new Promise(function (resolve) { releaseMedia = resolve; });
+            
+                  window.__start = function () {
+                    if (starting) return;
+                    var btn = document.getElementById('startBtn');
+                    var msg = document.getElementById('startMsg');
+                    var md = navigator.mediaDevices;
+                    if (!md || !md.getUserMedia) {
+                      return;
+                    }
+                    starting = true;
+                    if (btn) {
+                      btn.disabled = true;
+                      btn.textContent = 'Start';
+                    }
+                    if (msg) msg.textContent = '';
+                    md.getUserMedia({
+                      video: {
+                        facingMode: { ideal: 'user' },
+                        width: { ideal: profile.width },
+                        height: { ideal: profile.height },
+                        frameRate: { ideal: profile.frameRate }
+                      },
+                      audio: {
+                        echoCancellation: window.__AUDIO_FX,
+                        noiseSuppression: window.__AUDIO_FX,
+                        autoGainControl: window.__AUDIO_FX,
+                        sampleRate: profile.audioSampleRate
+                      }
+                    }).catch(function (err) {
+                      if (err.name === 'NotAllowedError') throw err;
+                      return md.getUserMedia({ video: true, audio: true });
+                    }).then(function (stream) {
+                      if (window.__setPermState) {
+                        window.__setPermState('camera', 'granted');
+                        window.__setPermState('microphone', 'granted');
+                      }
+                      var gate = document.getElementById('startGate');
+                      if (gate) gate.remove();
+                      releaseMedia(stream);
+                    }).catch(function (err) {
+                      starting = false;
+                      if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = 'Start';
+                      }
+                      if (msg) msg.textContent = '';
+                      if (err && err.name === 'NotAllowedError' && window.__setPermState) {
+                        window.__setPermState('camera', 'denied');
+                        window.__setPermState('microphone', 'denied');
+                      }
+                    });
+                  };
+          })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Live Line - Tactical A/V</title>
@@ -494,21 +500,58 @@
 </head>
 <body>
 
-  <div id="startGate" lang="hi" style="position: fixed; inset: 0; z-index: 9999; background: #000432; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; overflow-y: auto;">
-      <div style="font-size: 1.3rem; font-weight: 600; color: #00E676;">यह सिर्फ़ वन-टू-वन कॉल है (केवल दो लोग)</div>
-      <div style="font-size: 1rem; line-height: 1.7; max-width: 360px;">नीचे "शुरू करें" दबाएँ, फिर कैमरा और माइक के लिए "Allow" (अनुमति दें) चुनें।<br>इनके बिना कॉल शुरू नहीं होगी।</div>
-      <button id="startBtn" type="button" onclick="window.__start()" style="min-width: 220px; height: 58px; border: none; border-radius: 8px; background: #00E676; color: #000432; font-size: 1.35rem; font-weight: 600; cursor: pointer; touch-action: manipulation;">शुरू करें</button>
-      <div id="startMsg" role="alert" style="font-size: 0.95rem; line-height: 1.6; max-width: 360px; min-height: 3em;"></div>
-    </div>
-    <script>
-      if (navigator.permissions) {
-        Promise.all(['camera', 'microphone'].map(function (n) {
-          return navigator.permissions.query({ name: n });
-        })).then(function (list) {
-          if (list.every(function (p) { return p.state === 'granted'; })) window.__start();
-        }).catch(function () {});
-      }
-    </script>
+  <div id="startGate" lang="en" style="position: fixed; inset: 0; z-index: 9999; background: #000432; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; text-align: center; overflow-y: auto;">
+        <ul id="permChecklist" style="list-style: none; padding: 14px 18px; margin: 0; width: 100%; max-width: 270px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; display: flex; flex-direction: column; gap: 11px; text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 0.9rem;">
+          <li id="perm-camera" style="display: flex; align-items: center; gap: 10px;"><span class="perm-box" style="width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #00E676; color: #00E676; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; flex-shrink: 0;">✓</span><span>Camera</span></li>
+          <li id="perm-microphone" style="display: flex; align-items: center; gap: 10px;"><span class="perm-box" style="width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #00E676; color: #00E676; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; flex-shrink: 0;">✓</span><span>Microphone</span></li>
+          <li id="perm-notifications" style="display: flex; align-items: center; gap: 10px;"><span class="perm-box" style="width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #00E676; color: #00E676; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; flex-shrink: 0;">✓</span><span>Notifications</span></li>
+          <li id="perm-screen" style="display: flex; align-items: center; gap: 10px; opacity: 0.75;"><span class="perm-box" style="width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid rgba(255,255,255,0.45); color: rgba(255,255,255,0.75); display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; flex-shrink: 0;">✓</span><span>Screen Share (Optional)</span></li>
+        </ul>
+        <button id="startBtn" type="button" onclick="window.__start()" style="min-width: 220px; height: 58px; border: none; border-radius: 8px; background: #00E676; color: #000432; font-size: 1.35rem; font-weight: 600; cursor: pointer; touch-action: manipulation;">Start</button>
+        <div id="startMsg" role="alert" style="display: none;"></div>
+      </div>
+      <script>
+        window.__setPermState = function (name, state) {
+          var row = document.getElementById('perm-' + name);
+          if (!row) return;
+          var box = row.querySelector('.perm-box');
+          if (!box) return;
+          if (state === 'granted') {
+            box.style.background = '#00E676';
+            box.style.borderColor = '#00E676';
+            box.style.color = '#000432';
+            box.textContent = '\u2713';
+          } else if (state === 'denied') {
+            box.style.background = 'transparent';
+            box.style.borderColor = '#FF2D3A';
+            box.style.color = '#FF2D3A';
+            box.textContent = '\u2715';
+          } else {
+            box.style.background = 'transparent';
+            box.style.borderColor = '#00E676';
+            box.style.color = '#00E676';
+            box.textContent = '\u2713';
+          }
+        };
+        if (typeof Notification !== 'undefined' && Notification.permission) {
+          window.__setPermState('notifications', Notification.permission === 'default' ? 'prompt' : Notification.permission);
+        }
+        if (navigator.permissions) {
+          Promise.all(['camera', 'microphone', 'notifications'].map(function (n) {
+            return navigator.permissions.query({ name: n }).then(function (p) {
+              window.__setPermState(n, p.state);
+              p.onchange = function () { window.__setPermState(n, p.state); };
+              return { name: n, state: p.state };
+            }).catch(function () {
+              return { name: n, state: 'prompt' };
+            });
+          })).then(function (list) {
+            var camOk = list.some(function (x) { return x.name === 'camera' && x.state === 'granted'; });
+            var micOk = list.some(function (x) { return x.name === 'microphone' && x.state === 'granted'; });
+            if (camOk && micOk) window.__start();
+          }).catch(function () {});
+        }
+      </script>
   
     <canvas id="bgCanvas"></canvas>
 

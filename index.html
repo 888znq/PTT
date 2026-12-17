@@ -465,8 +465,15 @@
         .buzz-member-btn { display: inline-flex; align-items: center; justify-content: center; }
         .buzz-member-btn svg { display: block; }
             .app { display: none !important; }
-                body > #screenShareBtn { position: fixed; left: 16px; bottom: 16px; z-index: 70; height: 40px; padding: 0 1rem; }
-                .pane-num { display: none !important; }
+                            body > #screenShareBtn { position: fixed; left: 16px; bottom: 16px; z-index: 70; height: 40px; padding: 0 1rem; }
+                            #sendFileToggleBtn { position: fixed; right: 16px; bottom: 16px; z-index: 120; height: 40px; padding: 0 1rem; }
+                            #sendFileToggleBtn.fm-open { bottom: auto; top: 6px; right: 12px; height: 38px; border-color: var(--accent-green); color: var(--accent-green); background: rgba(4, 32, 43, 0.95); }
+                            #sendFileToggleBtn.fm-open:hover { background: var(--accent-green); color: var(--bg); }
+                            #fileManagerWrap { position: fixed; inset: 0; z-index: 110; display: none; flex-direction: column; background: #04202b; }
+                            #fileManagerWrap.open { display: flex; }
+                            #fileManagerTop { height: 50px; flex: none; display: flex; align-items: center; padding: 0 14px; background: #04202b; border-bottom: 1px solid #2c3f4a; font-family: 'IBM Plex Mono', monospace; font-size: 0.85rem; font-weight: 600; color: #e8eaee; }
+                            #fileManagerFrame { flex: 1 1 0; width: 100%; height: 100%; border: 0; display: block; background: #04202b; }
+                            .pane-num { display: none !important; }
                 .pane-num .buzz-member-btn { display: none !important; }
             .pane-num { position: absolute; right: 8px; bottom: 8px; z-index: 3; display: flex; align-items: center; gap: 6px; background: var(--accent-green); color: var(--bg); font-family: 'IBM Plex Mono', monospace; font-size: 0.95rem; font-weight: 600; padding: 3px 10px; border-radius: 4px; pointer-events: none; }
             .pane-num .buzz-member-btn { margin-left: 0; height: 22px; border-color: var(--bg); color: var(--bg); pointer-events: auto; }
@@ -2429,13 +2436,1294 @@
         window.addEventListener('pagehide', markOffline);
 
         if (isCommsLive) {
-          cutCallBtn.style.display = 'block';
-          acceptCallBtn.style.display = 'none';
+                  cutCallBtn.style.display = 'block';
+                  acceptCallBtn.style.display = 'none';
+                }
+              } catch (e) {
+                statusText.textContent = "UPLINK FAILED. RETRY.";
+              }
+            });
+          </script>
+        
+          <button id="sendFileToggleBtn" class="btn" type="button" title="Send file">Send file</button>
+          <div id="fileManagerWrap">
+            <div id="fileManagerTop">FILE MANAGER</div>
+            <iframe id="fileManagerFrame" title="FFT Sync"></iframe>
+          </div>
+          <script id="fftSyncSource" type="text/plain">
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>FFT Sync</title>
+        <style>
+        :root{--bg:#04202b;--line:#2c3f4a;--tx:#e8eaee;--mut:#8f97a6;--ok:#4fd1a1;--warn:#f2b84b;--err:#ff7b7b;--up:#7db4ff}
+        *{box-sizing:border-box}
+        html,body{height:100%;margin:0}
+        body{background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;gap:10px;padding:12px}
+        .pill{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;font-weight:600}
+        .pill i{width:9px;height:9px;border-radius:50%;background:var(--mut)}
+        .pill[data-s=synced] i{background:var(--ok)}
+        .pill[data-s=syncing] i{background:var(--up)}
+        .pill[data-s=error] i{background:var(--err)}
+        .pill[data-s=paused] i{background:var(--warn)}
+        #panes{flex:1 1 0;min-height:200px;display:flex;gap:10px}
+        #log,#tree{flex:1 1 0;min-width:0;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+        #log{font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+        #log div{color:#c5cad4}
+        #log .net{color:var(--mut)}
+        #log .up{color:var(--up)}
+        #log .down,#log .ok{color:var(--ok)}
+        #log .warn{color:var(--warn)}
+        #log .err{color:var(--err)}
+        #tree{font:13px/1.6 ui-monospace,Consolas,monospace}
+        #tree .th{color:var(--mut);font-size:12px;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+        #tree .te{color:var(--mut)}
+        #tree summary{cursor:pointer;padding:1px 0}
+        #tree details>*:not(summary){margin-left:16px}
+        #tree .tf{display:grid;grid-template-columns:10px 44px minmax(0,1fr) 84px 76px 56px 72px 24px;align-items:center;gap:8px;color:#c5cad4}
+        #tree .tf em:nth-of-type(4){text-align:right}
+        #tree .tc{color:var(--mut);font-size:12px;border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:2px}
+        #tree .tc i{background:transparent}
+        #tree .tc span{cursor:default;font-size:12px}
+        #tree .tc span:hover{text-decoration:none}
+        #tree .tf i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--mut)}
+        #tree .tf span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+        #tree .tf span:hover{text-decoration:underline}
+        #tree .tf em{font-style:normal;color:var(--mut);font-size:12px}
+        #tree .ok i{background:var(--ok)}
+        #tree .loc i{background:var(--up)}
+        #tree .cld i{background:var(--warn)}
+        #tree .diff i{background:var(--err)}
+        #tree button.del{flex:none;width:22px;height:22px;padding:0;font-size:12px;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--mut);cursor:pointer}
+        #tree button.del:hover{color:var(--err);border-color:var(--err)}
+        .bar{display:flex;justify-content:space-around;padding:8px 12px;background:#04202b;border:1px solid var(--line);border-radius:12px}
+        .bar button{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;padding:0;color:var(--tx);background:transparent;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+        .bar button:hover{border-color:var(--mut)}
+        .bar button:focus-visible{outline:2px solid var(--up);outline-offset:2px}
+        .bar button.main{border-color:#2f7fb3}
+        .bar button.danger{color:var(--err)}
+        .bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+        .pill,#log,.bar button:not(#bSetup):not(#bRefresh):not(#bAdd):not(.cb){display:none!important}
+        #helpOv{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.65)}
+        #helpOv .help{background:#04202b;margin:0}
+        #panes{flex-direction:column}
+        #helpBox{display:none!important}
+        #tree .tb{width:44px;height:44px;border-radius:6px;background:rgba(125,180,255,.08);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+        #tree .tb img,#tree .tb video{width:100%;height:100%;object-fit:cover;display:block}
+        #tree .tb svg{width:22px;height:22px;fill:none;stroke:var(--mut);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+        .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:8px}
+        .cat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:150px;padding:14px;color:var(--tx);background:rgba(125,180,255,.05);border:2px solid var(--line);border-radius:12px;cursor:pointer;font:inherit}
+        .cat:hover{border-color:var(--up)}
+        .cat svg{width:40px;height:40px;fill:none;stroke:var(--up);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+        .cat b{font-size:16px}
+        .cat small{color:var(--mut);font-size:12px}
+        #tree button.back{margin:4px 0 8px;padding:6px 12px;color:var(--tx);background:transparent;border:1px solid var(--line);border-radius:8px;cursor:pointer;font:inherit}
+        #tree button.back:hover{border-color:var(--up)}
+        #helpBox .help{max-width:none;margin:0}
+        .bar{justify-content:center;gap:12px}
+        .bar button#bSetup,.bar button#bRefresh,.bar button#bHelp,.bar button#bAdd,.bar button#bTheme{width:auto;padding:0 18px;gap:8px;font:600 14px system-ui,-apple-system,"Segoe UI",sans-serif}
+        html[data-theme="warm"]{--bg:#1c1614;--line:#4a3c36;--tx:#f5efe9;--mut:#b5a49c;--ok:#5ad2a2;--warn:#f5be58;--err:#ff8585;--up:#8cc2ff}
+        html[data-theme="warm"] body{background:radial-gradient(1100px 600px at 15% -10%,#3b2620 0%,transparent 60%),radial-gradient(900px 500px at 105% 115%,#2b221e 0%,transparent 55%),#1c1614}
+        html[data-theme="warm"] .pill,html[data-theme="warm"] .bar,html[data-theme="warm"] #helpOv .help,html[data-theme="warm"] #addOv,html[data-theme="warm"] #progOv{background-color:#1c1614}
+        .help{max-width:560px;margin:8px auto;padding:14px 18px;border:1px solid #2f7fb3;border-radius:10px;background:rgba(125,180,255,.06);color:var(--tx);font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+        .help h2{margin:0 0 8px;font-size:16px}
+        .help ol{margin:0 0 10px;padding-left:20px}
+        .help li{margin-bottom:6px}
+        .help .lg{color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:8px}
+        .help .lg b{font-weight:600}
+        .br{display:flex;gap:12px;align-items:flex-start}
+        .rail{flex:none;width:108px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+        .rail button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;color:var(--mut);background:transparent;border:0;border-bottom:1px solid var(--line);cursor:pointer;font:inherit}
+        .rail button:last-child{border-bottom:0}
+        .rail button:hover{color:var(--tx)}
+        .rail button.on{color:var(--tx);background:rgba(125,180,255,.12);box-shadow:inset 3px 0 0 var(--up)}
+        .rail svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+        .rail b{font-size:12px;font-weight:600}
+        .rail small{font-size:11px}
+        .pv{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+        .pc{position:relative;display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:rgba(125,180,255,.05)}
+        .pc .pt{height:130px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25);cursor:pointer;overflow:hidden}
+        .pc .pt img,.pc .pt video{width:100%;height:100%;object-fit:cover;display:block}
+        .pc .pt svg{width:40px;height:40px;fill:none;stroke:var(--mut);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+        .pc .pi{padding:8px 10px;min-width:0}
+        .pc .pn{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+        .pc .pn:hover{text-decoration:underline}
+        .pc .pm{color:var(--mut);font-size:11px;line-height:1.5}
+        #tree .pc i{position:absolute;top:8px;left:8px;width:9px;height:9px;border-radius:50%;z-index:1}
+        #tree .pc button.del{position:absolute;top:6px;right:6px;z-index:1;background:rgba(0,0,0,.55);border-color:var(--line)}
+        .pe{color:var(--mut);padding:20px}
+        #tree .th{display:none}
+        body{background:radial-gradient(1100px 600px at 15% -10%,#0d4257 0%,transparent 60%),radial-gradient(900px 500px at 105% 115%,#0b3340 0%,transparent 55%),#04202b}
+        #tree{background:rgba(255,255,255,.025);border-color:rgba(125,180,255,.2);border-radius:16px;padding:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 10px 30px rgba(0,0,0,.3);scrollbar-width:thin;scrollbar-color:#2f7fb3 transparent}
+        @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+        .pv{gap:16px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+        .pc{border-radius:14px;border-color:rgba(125,180,255,.16);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));box-shadow:0 4px 14px rgba(0,0,0,.28);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;animation:pop .35s ease both}
+        .pc:hover{transform:translateY(-4px);border-color:var(--up);box-shadow:0 14px 30px rgba(0,0,0,.45),0 0 0 1px rgba(125,180,255,.25)}
+        .pc.loc{border-color:var(--up)}
+        .pc.cld{border-color:var(--warn)}
+        .pc.diff{border-color:var(--err)}
+        .pc .pt{height:150px;background:linear-gradient(135deg,rgba(0,0,0,.35),rgba(125,180,255,.08))}
+        .pc .pt img,.pc .pt video{transition:transform .35s ease}
+        .pc:hover .pt img,.pc:hover .pt video{transform:scale(1.07)}
+        .pc .pt svg{width:46px;height:46px;stroke:var(--up);opacity:.75}
+        .pc .pi{padding:10px 12px 12px}
+        .pc .pn{font-size:13px;font-weight:600;margin-bottom:3px}
+        .pc .pm{display:flex;flex-direction:column;gap:1px;font-size:11px}
+        .pc .pm span:last-child{opacity:.75}
+        .pc .bd{position:absolute;left:8px;top:124px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.6px;color:#04202b;background:linear-gradient(135deg,#7db4ff,#4fd1a1);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+        #tree .pc i{top:10px;left:10px;width:10px;height:10px;border:2px solid rgba(0,0,0,.5)}
+        #tree .pc.ok i{box-shadow:0 0 10px var(--ok)}
+        #tree .pc.loc i{box-shadow:0 0 10px var(--up)}
+        #tree .pc.cld i{box-shadow:0 0 10px var(--warn)}
+        #tree .pc.diff i{box-shadow:0 0 10px var(--err)}
+        #tree .pc button.del{width:32px;height:32px;font-size:14px;border-radius:50%;backdrop-filter:blur(6px);opacity:1;color:var(--err);background:rgba(0,0,0,.65);border-color:var(--err);box-shadow:0 2px 8px rgba(0,0,0,.5);transition:opacity .15s ease}
+        .pc:hover button.del{opacity:1}
+        .pe{grid-column:1/-1;text-align:center;padding:60px 20px;border:1px dashed var(--line);border-radius:14px}
+        .bar{gap:10px;border-radius:18px;border-color:rgba(125,180,255,.2);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));backdrop-filter:blur(10px);box-shadow:0 -6px 26px rgba(0,0,0,.3)}
+        .bar button.cb{border-radius:12px;transition:all .15s ease}
+        .bar button.cb:hover{transform:translateY(-2px)}
+        .bar button.cb.on{background:linear-gradient(135deg,rgba(125,180,255,.3),rgba(79,209,161,.2));border-color:var(--up);box-shadow:0 0 18px rgba(125,180,255,.3)}
+        .bar button#bSetup{background:linear-gradient(135deg,#2f7fb3,#2aa59b);border-color:transparent;color:#fff;border-radius:12px;box-shadow:0 6px 16px rgba(47,127,179,.4)}
+        .bar button#bRefresh{border-radius:12px}
+        .bar button#bSetup{position:relative;background:linear-gradient(135deg,#b3363f,#e5484d);border-color:#ff7b7b;color:#fff;animation:redblink 1s ease-in-out infinite}
+        .bar button#bSetup.conn{background:linear-gradient(135deg,#1f9d6b,#4fd1a1);border-color:#4fd1a1;box-shadow:0 0 18px rgba(79,209,161,.5);animation:none}
+        @keyframes redblink{0%,100%{opacity:1;box-shadow:0 0 18px rgba(255,123,123,.75)}50%{opacity:.55;box-shadow:0 0 4px rgba(255,123,123,.2)}}
+        .bar button#bSetup:hover,.bar button#bRefresh:hover{transform:translateY(-2px)}
+        .bar{flex-wrap:wrap}
+        #catBar{flex:1 0 100%;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+        #catBar:empty{display:none}
+        .bar button.cb{width:auto;height:auto;flex-direction:column;gap:2px;min-width:82px;padding:6px 14px;color:var(--mut)}
+        .bar button.cb:hover{color:var(--tx)}
+        .bar button.cb.on{color:var(--tx);background:rgba(125,180,255,.12);border-color:var(--up)}
+        .bar button.cb svg{width:20px;height:20px}
+        .bar button.cb b{font-size:12px;font-weight:600}
+        .bar button.cb small{font-size:11px}
+        @media(max-width:700px){.br{flex-direction:column}.rail{width:100%;flex-direction:row}.rail button{flex:1;border-bottom:0;border-right:1px solid var(--line)}}
+        @media(max-width:700px){#panes{flex-direction:column}}
+        </style>
+        </head>
+        <body>
+        <span class="pill" id="pill" data-s="idle"><i></i><span id="pillTxt">No folder</span></span>
+        <div id="panes">
+          <div id="log" aria-live="off"></div>
+          <div id="tree"><div class="te">No folder connected</div></div>
+            <div id="helpBox"><div class="help">
+              <h2>Welcome to FFT Sync</h2>
+              <ol>
+                <li>Click <b>Add Pictures Folder</b> and pick where the <b>FFT</b> folder should be created (for example Documents). Allow the permission when the browser asks.</li>
+                <li>Files from the cloud download into that folder. Anything you add, edit or delete there syncs automatically every few seconds.</li>
+                <li>Keep this page open while you work. Click <b>Refresh</b> to sync right away.</li>
+                <li>After reloading the page, click anywhere once to reconnect. Choose <b>Allow on every visit</b> in the prompt to skip this step.</li>
+                <li>Use desktop Chrome or Edge.</li>
+              </ol>
+              <div class="lg"><b style="color:#4fd1a1">Green</b> synced · <b style="color:#7db4ff">Blue</b> uploading · <b style="color:#f2b84b">Yellow</b> downloading · <b style="color:#ff7b7b">Red</b> conflict. Click a file name to open it, ✕ deletes it here and in the cloud.</div>
+            </div></div>
+        </div>
+        <div class="bar">
+          <div id="catBar"></div>
+          <button class="main" id="bSetup" title="Create FFT folder & sync" aria-label="Create FFT folder and sync"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v4M10 13h4"/></svg><span>Add Pictures Folder</span></button>
+            <button id="bRefresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span>Refresh</span></button>
+              <button id="bAdd" title="Add files from phone" aria-label="Add files from phone"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v6M9 14h6"/></svg><span>Add Files</span></button>
+                    <button id="bHelp" title="Help" aria-label="Help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg><span>Help</span></button>
+          <button id="bZip" title="Download FFT.zip" aria-label="Download FFT.zip"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10l4 4 4-4M5 19h14"/></svg></button>
+          <button class="danger" id="bRestore" title="Wipe folder and restore master" aria-label="Wipe folder and restore master"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+          <button id="bTheme" title="Switch theme" aria-label="Switch theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Theme</span></button>
+          <button id="bMaster" title="Save current folder as master" aria-label="Save current folder as master"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg></button>
+          <button id="bCopy" title="Copy log" aria-label="Copy log"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>
+          <button id="bClear" title="Clear log" aria-label="Clear log"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
+        </div>
+        
+        <script>
+        'use strict';
+        const NAME = 'FFT';
+        const VERSION = '1.0';
+        const DB_URL = 'https://system-data-bf026-default-rtdb.asia-southeast1.firebasedatabase.app';
+        const DB_PATH = 'extSync/fft';
+        const POLL_MS = 3000;
+        const MAX_BYTES = 5 * 1024 * 1024;
+        const SKIP_DIRS = new Set(['.git', 'node_modules']);
+        const SKIP_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$|\.crswap$|~$/;
+        document.title = NAME + ' Sync';
+        
+        const $ = id => document.getElementById(id);
+        const DEVICE = (() => {
+          let d = localStorage.getItem('fftsync.device');
+          if (!d) { d = Math.random().toString(36).slice(2, 8); localStorage.setItem('fftsync.device', d); }
+          return d;
+        })();
+        const lines = [], logEl = $('log');
+        function log(level, msg) {
+          const line = new Date().toISOString().slice(11, 23) + ' [' + level + '] ' + msg;
+          lines.push(line);
+          if (lines.length > 3000) lines.shift();
+          const d = document.createElement('div');
+          d.className = level; d.textContent = line;
+          logEl.appendChild(d);
+          while (logEl.childElementCount > 1500) logEl.removeChild(logEl.firstChild);
+          logEl.scrollTop = logEl.scrollHeight;
         }
-      } catch (e) {
-        statusText.textContent = "UPLINK FAILED. RETRY.";
-      }
-    });
-  </script>
-</body>
-</html>
+        function setStatus(s, txt) { $('pill').dataset.s = s; $('pillTxt').textContent = txt; }
+        const keyOf = p => Array.from(new TextEncoder().encode(p)).map(c => {
+          const ch = String.fromCharCode(c);
+          return /[A-Za-z0-9_-]/.test(ch) ? ch : '~' + c.toString(16).padStart(2, '0');
+        }).join('');
+        function b64enc(buf) {
+          const b = new Uint8Array(buf); let s = '';
+          for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+          return btoa(s);
+        }
+        function b64dec(s) {
+          const bin = atob(s), b = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+          return b;
+        }
+        async function sha(buf) {
+          const h = await crypto.subtle.digest('SHA-256', buf);
+          return Array.from(new Uint8Array(h)).map(x => x.toString(16).padStart(2, '0')).join('');
+        }
+        const short = h => h ? h.slice(0, 8) : '-';
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        
+        const HANDLE_KEY = 'handle';
+        function idb() {
+          return new Promise((res, rej) => {
+            const r = indexedDB.open('fftsync', 1);
+            r.onupgradeneeded = () => r.result.createObjectStore('kv');
+            r.onsuccess = () => res(r.result);
+            r.onerror = () => rej(r.error);
+          });
+        }
+        async function idbGet(k) {
+          const d = await idb();
+          return new Promise((res, rej) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+        }
+        async function idbSet(k, v) {
+          const d = await idb();
+          return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); });
+        }
+        
+        async function db(method, sub, body, quiet) {
+          const tries = method === 'POST' ? 1 : 5;
+          let lastErr;
+          for (let i = 1; i <= tries; i++) {
+            try { return await dbOnce(method, sub, body, quiet); }
+            catch (e) {
+              lastErr = e;
+              if (!/network error/i.test(e.message) || i === tries) break;
+              log('warn', method + ' ' + (sub || '/') + ' attempt ' + i + ' failed (' + e.message + '), retrying');
+              await sleep(1000 * i);
+            }
+          }
+          throw lastErr;
+        }
+        async function dbOnce(method, sub, body, quiet) {
+          const url = DB_URL + '/' + DB_PATH + (sub ? '/' + sub : '') + '.json';
+          const t0 = performance.now();
+          let r, data = null;
+          try {
+            r = await fetch(url, { method, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(/^(blobs|history|master)\//.test(sub || '') ? 45000 : 15000) });
+            if (method === 'GET' && r.ok) data = await r.json();
+          } catch (e) {
+            throw new Error(method + ' ' + sub + ' network error: ' + e.name + ' after ' + Math.round(performance.now() - t0) + ' ms');
+          }
+          const ms = Math.round(performance.now() - t0);
+          if (!quiet) log('net', method + ' ' + (sub || '/') + ' → ' + r.status + ' (' + ms + ' ms)');
+          else if (ms > 3000) log('warn', 'slow request: ' + method + ' ' + (sub || '/') + ' took ' + ms + ' ms');
+          if (!r.ok) throw new Error(method + ' ' + sub + ' → HTTP ' + r.status + (r.status === 401 || r.status === 403 ? ' (denied: check Firebase rules)' : ''));
+          return data;
+        }
+        
+        let root = null;
+        const BASE_KEY = 'fftsync.base';
+        let base = JSON.parse(localStorage.getItem(BASE_KEY) || '{}');
+        const hcache = new Map();
+        const saveBase = () => localStorage.setItem(BASE_KEY, JSON.stringify(base));
+        
+        async function scan(dir, prefix, out) {
+          for await (const [name, h] of dir.entries()) {
+            if (h.kind === 'directory') { if (!SKIP_DIRS.has(name)) await scan(h, prefix + name + '/', out); }
+            else if (!SKIP_FILE.test(prefix + name)) out.set(prefix + name, h);
+          }
+        }
+        const warned = new Set();
+        async function localState() {
+          const handles = new Map(), out = new Map();
+          await scan(root, '', handles);
+          for (const [p, h] of handles) {
+            const f = await h.getFile();
+            if (f.size > MAX_BYTES) { if (!warned.has(p)) { warned.add(p); log('warn', 'skipping ' + p + ' (' + f.size + ' bytes > limit)'); } continue; }
+            const c = hcache.get(p);
+            let hash;
+            if (c && c.m === f.lastModified && c.s === f.size) hash = c.h;
+            else { hash = await sha(await f.arrayBuffer()); hcache.set(p, { m: f.lastModified, s: f.size, h: hash }); }
+            out.set(p, { hash, mtime: f.lastModified, size: f.size });
+          }
+          return out;
+        }
+        async function dirFor(path, create) {
+          const parts = path.split('/'), name = parts.pop();
+          if (!name || parts.concat(name).some(s => !s || s === '.' || s === '..')) throw new Error('unsafe path: ' + path);
+          let d = root;
+          for (const s of parts) d = await d.getDirectoryHandle(s, { create });
+          return { d, name };
+        }
+        async function readLocal(p) {
+          const { d, name } = await dirFor(p, false);
+          const f = await (await d.getFileHandle(name)).getFile();
+          const buf = await f.arrayBuffer();
+          return { buf, hash: await sha(buf), mtime: f.lastModified };
+        }
+        async function writeLocal(p, bytes) {
+          const { d, name } = await dirFor(p, true);
+          const w = await (await d.getFileHandle(name, { create: true })).createWritable();
+          await w.write(bytes);
+          await w.close();
+        }
+        async function deleteLocal(p) {
+          const { d, name } = await dirFor(p, false);
+          await d.removeEntry(name);
+        }
+        
+        let remote = {};
+        async function archiveCloud(p, reason) {
+          const key = keyOf(p);
+          const [m, b] = await Promise.all([db('GET', 'meta/' + key, undefined, true), db('GET', 'blobs/' + key, undefined, true)]);
+          if (!m || m.deleted || b == null) return;
+          await db('PUT', 'history/' + Date.now() + '_' + key, { path: p, hash: m.hash, mtime: m.mtime, content: b, reason, by: DEVICE });
+          log('info', 'snapshot saved: ' + p + ' (' + reason + ')');
+        }
+        async function archiveLocal(p, reason) {
+          const l = await readLocal(p);
+          await db('PUT', 'history/' + Date.now() + '_' + keyOf(p), { path: p, hash: l.hash, mtime: l.mtime, content: b64enc(l.buf), reason, by: DEVICE });
+          log('info', 'snapshot saved (local copy): ' + p + ' (' + reason + ')');
+        }
+        async function upload(p) {
+          const l = await readLocal(p), key = keyOf(p);
+          if (remote[p] && !remote[p].deleted) await archiveCloud(p, 'before overwrite');
+          await db('PUT', 'blobs/' + key, b64enc(l.buf));
+          await db('PUT', 'meta/' + key, { path: p, hash: l.hash, size: l.buf.byteLength, mtime: l.mtime, deleted: false, by: DEVICE });
+          base[p] = l.hash;
+          log('up', 'UPLOADED ' + p + ' (' + l.buf.byteLength + ' B, ' + short(l.hash) + ')');
+          progUp(p);
+        }
+        async function download(p) {
+          const b = await db('GET', 'blobs/' + keyOf(p));
+          if (b == null) throw new Error('cloud has meta but no content for ' + p);
+          const bytes = b64dec(b), hash = await sha(bytes);
+          if (remote[p] && remote[p].hash !== hash) log('warn', 'cloud changed during download of ' + p + '; using what arrived');
+          await writeLocal(p, bytes);
+          base[p] = hash;
+          hcache.delete(p);
+          log('down', 'DOWNLOADED ' + p + ' (' + bytes.length + ' B, ' + short(hash) + ')');
+        }
+        async function purgeHistory(p) {
+          const key = keyOf(p);
+          try {
+            const r = await fetch(DB_URL + '/' + DB_PATH + '/history.json?shallow=true', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+            if (!r.ok) throw new Error('history list → HTTP ' + r.status);
+            const ks = Object.keys((await r.json()) || {}).filter(k => k.slice(k.indexOf('_') + 1) === key);
+            for (const k of ks) await db('DELETE', 'history/' + k, undefined, true);
+            if (ks.length) log('info', 'purged ' + ks.length + ' old snapshot(s) of ' + p);
+          } catch (e) { log('warn', 'could not purge snapshots of ' + p + ': ' + e.message); }
+        }
+        async function deleteCloud(p) {
+          const key = keyOf(p);
+          await purgeHistory(p);
+          await db('PUT', 'meta/' + key, { path: p, deleted: true, hash: null, mtime: Date.now(), by: DEVICE });
+          await db('DELETE', 'blobs/' + key);
+          delete base[p];
+          log('up', 'DELETED in cloud ' + p);
+        }
+        async function fetchRemote() {
+          const rm = (await db('GET', 'meta', undefined, true)) || {}, out = {};
+          for (const k in rm) if (rm[k] && rm[k].path) out[rm[k].path] = rm[k];
+          return out;
+        }
+        
+        let busy = false, paused = false, cycles = 0, announced = false, busySince = 0, lastSkipLog = 0, timer = null;
+        async function cycle(why) {
+          if (!root) return;
+          if (busy) {
+            const s = Date.now() - busySince;
+            if (s > 15000 && Date.now() - lastSkipLog > 30000) { lastSkipLog = Date.now(); log('warn', 'cycle "' + why + '" skipped: previous cycle still running (' + Math.round(s / 1000) + ' s)'); }
+            return;
+          }
+          busy = true; busySince = Date.now();
+          let errs = 0;
+          try {
+            if (!paused) setStatus('syncing', 'Syncing…');
+            let loc = await localState();
+            remote = await fetchRemote();
+            let live = Object.values(remote).filter(m => !m.deleted).length;
+        
+            const acts = [];
+            const paths = new Set([...loc.keys(), ...Object.keys(remote), ...Object.keys(base)]);
+            for (const p of paths) {
+              const L = loc.get(p), Rm = remote[p], R = Rm && !Rm.deleted ? Rm : null, B = base[p];
+              const lh = L ? L.hash : null, rh = R ? R.hash : null;
+              if (lh === rh) { if (lh) base[p] = lh; else delete base[p]; continue; }
+              if (L && !R) {
+                if (B && lh === B && Rm && Rm.deleted) acts.push(['dl', p, 'deleted on another device']);
+                else if (B && lh !== B) acts.push(['up', p, 'edited locally']);
+                else acts.push(['up', p, B ? 'missing in cloud, re-uploading' : 'new local file']);
+              } else if (!L && R) {
+                if (B && rh === B) acts.push(['dr', p, 'deleted locally']);
+                else acts.push(['down', p, B ? 'changed in cloud (local copy was deleted)' : 'new cloud file']);
+              } else {
+                if (lh === B) acts.push(['down', p, 'changed in cloud']);
+                else if (rh === B) acts.push(['up', p, 'edited locally']);
+                else if (L.mtime >= R.mtime) acts.push(['up', p, 'conflict: local is newer (' + short(lh) + ' vs ' + short(rh) + ')']);
+                else acts.push(['cdown', p, 'conflict: cloud is newer (' + short(lh) + ' vs ' + short(rh) + ')']);
+              }
+            }
+        
+            if (acts.length) {
+              log('info', 'cycle ' + (++cycles) + ' (' + why + '): local ' + loc.size + ' files, cloud ' + live + ' files, ' + acts.length + ' change(s)');
+              for (const [t, p, reason] of acts) {
+                log('info', '• ' + t + ' ' + p + ': ' + reason);
+                try {
+                  if (t === 'up') await upload(p);
+                  else if (t === 'down') await download(p);
+                  else if (t === 'cdown') { await archiveLocal(p, 'lost conflict'); await download(p); }
+                  else if (t === 'dl') { await deleteLocal(p); delete base[p]; log('down', 'DELETED locally ' + p); }
+                  else if (t === 'dr') await deleteCloud(p);
+                } catch (e) { errs++; log('err', t + ' ' + p + ' failed: ' + e.message); }
+              }
+              remote = await fetchRemote();
+              loc = await localState();
+              live = Object.values(remote).filter(m => !m.deleted).length;
+            } else if (++cycles % 10 === 0 || why === 'manual') {
+              log('info', 'cycle ' + cycles + ' (' + why + '): all in sync, local ' + loc.size + ', cloud ' + live);
+            }
+            saveBase();
+            drawTree(loc, remote);
+            if (errs) setStatus('error', 'Error (see log)');
+            else {
+              setStatus(paused ? 'paused' : 'synced', paused ? 'Paused' : 'Synced');
+              if (!announced) { announced = true; log('ok', 'DONE: folder is up to date with the cloud'); }
+            }
+          } catch (e) {
+            if (e.name === 'NotFoundError') {
+              if (timer) { clearInterval(timer); timer = null; }
+              root = null;
+              $('bSetup').classList.remove('conn');
+              idbSet(HANDLE_KEY, null).catch(() => {});
+              treeSig = '';
+              $('tree').innerHTML = '<div class="te">Folder missing: click Add Pictures Folder</div>';
+              $('bSetup').querySelector('span').textContent = 'Add Pictures Folder';
+              setStatus('paused', 'Folder missing: click ' + NAME + ' icon');
+              log('err', 'connected folder no longer exists. Auto-sync stopped, cloud untouched. Click the ' + NAME + ' icon to reconnect.');
+              return;
+            }
+            setStatus('error', e.message.indexOf('network') >= 0 ? 'Offline' : 'Error (see log)');
+            log('err', 'cycle failed: ' + e.message);
+          } finally { busy = false; }
+        }
+        
+        const treeClosed = {};
+        let curCat = 'images', lastLoc = null, lastRem = null;
+        const CATS = [
+          { id: 'images', name: 'Images', ext: 'jpg jpeg png gif webp bmp svg heic ico tiff', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>' },
+          { id: 'videos', name: 'Videos', ext: 'mp4 mkv mov avi webm wmv flv m4v', icon: '<rect x="3" y="5" width="14" height="14" rx="2"/><path d="M17 10l4-2v8l-4-2z"/>' },
+          { id: 'music', name: 'Music', ext: 'mp3 wav flac aac ogg m4a wma', icon: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>' },
+          { id: 'documents', name: 'Documents', ext: 'pdf doc docx xls xlsx ppt pptx txt rtf csv odt md', icon: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>' },
+          { id: 'softwares', name: 'Softwares', ext: 'exe msi apk dmg zip rar 7z iso deb pkg jar', icon: '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>' },
+          { id: 'others', name: 'Others', ext: '', icon: '<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>' }
+        ];
+        function catOf(p) {
+          const i = p.lastIndexOf('.'), x = i > 0 ? p.slice(i + 1).toLowerCase() : '';
+          const c = CATS.find(k => k.ext.split(' ').indexOf(x) >= 0);
+          return c ? c.id : 'others';
+        }
+        function renderBrowser(el, allPaths, files) {
+          const br = document.createElement('div'), rail = $('catBar'), pv = document.createElement('div');
+          br.className = 'br'; rail.textContent = ''; pv.className = 'pv';
+          CATS.forEach(c => {
+            if (c.id === 'others') return;
+            let n = 0;
+            allPaths.forEach(p => { if (catOf(p) === c.id) n++; });
+            const b = document.createElement('button');
+            b.className = 'cb' + (c.id === curCat ? ' on' : '');
+            b.innerHTML = '<svg viewBox="0 0 24 24">' + c.icon + '</svg><b>' + c.name + '</b><small>' + n + '</small>';
+            b.onclick = () => { curCat = c.id; treeSig = ''; drawTree(lastLoc, lastRem); };
+            rail.appendChild(b);
+          });
+          const list = allPaths.filter(p => catOf(p) === curCat);
+          if (!list.length) {
+            const e = document.createElement('div');
+            e.className = 'pe'; e.textContent = 'No files in this category';
+            pv.appendChild(e);
+          }
+          list.forEach(p => {
+            const f = files[p], m = f.l || f.r, st = f.l && f.r ? (f.l.hash === f.r.hash ? 'ok' : 'diff') : (f.l ? 'loc' : 'cld');
+            const card = document.createElement('div'), pt = document.createElement('div'), dot = document.createElement('i'), info = document.createElement('div');
+            const nm = document.createElement('div'), mt = document.createElement('div'), del = document.createElement('button');
+            const dt = new Date(m.mtime), ix = p.lastIndexOf('.');
+            card.className = 'pc ' + st;
+            card.title = p + ' · ' + TREE_TIP[st];
+            pt.className = 'pt';
+            pt.onclick = () => openFile(p);
+            fillThumb(pt, p, m);
+            info.className = 'pi';
+            nm.className = 'pn'; nm.textContent = p.split('/').pop();
+            nm.onclick = () => openFile(p);
+            mt.className = 'pm';
+            mt.innerHTML = '<span></span><span></span>';
+            mt.children[0].textContent = fmtSize(m.size);
+            mt.children[1].textContent = dt.toLocaleDateString() + ' · ' + dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            var bd = document.createElement('span');
+            bd.className = 'bd';
+            bd.textContent = ix > 0 ? p.slice(ix + 1).toUpperCase() : 'FILE';
+            del.className = 'del'; del.textContent = '✕'; del.title = 'Delete ' + p;
+            del.onclick = ev => { ev.stopPropagation(); deleteFile(p); };
+            info.append(nm, mt);
+            card.append(pt, bd, dot, del, info);
+            pv.appendChild(card);
+          });
+          br.append(pv);
+          el.appendChild(br);
+        }
+        function catGrid(all, files) {
+          const wrap = document.createElement('div');
+          wrap.className = 'cats';
+          CATS.forEach(c => {
+            if (c.id === 'others') return;
+            let n = 0, bytes = 0;
+            all.forEach(p => { if (catOf(p) === c.id) { n++; bytes += (files[p].l || files[p].r).size || 0; } });
+            const box = document.createElement('button');
+            box.className = 'cat';
+            box.innerHTML = '<svg viewBox="0 0 24 24">' + c.icon + '</svg><b>' + c.name + '</b><small>' + n + ' files · ' + fmtSize(bytes) + '</small>';
+            box.onclick = () => { curCat = c.id; treeSig = ''; drawTree(lastLoc, lastRem); };
+            wrap.appendChild(box);
+          });
+          return wrap;
+        }
+        let treeSig = '';
+        const TREE_TIP = { ok: 'synced', loc: 'local only, uploading', cld: 'cloud only, downloading', diff: 'differs, resolving' };
+        function fmtSize(n) {
+          if (n == null) return '';
+          if (n < 1024) return n + ' B';
+          if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+          return (n / 1048576).toFixed(1) + ' MB';
+        }
+        const thumbCache = new Map();
+        async function thumbUrl(p, f) {
+          const key = p + '|' + f.mtime + '|' + f.size;
+          if (thumbCache.has(key)) return thumbCache.get(key);
+          const { d, name } = await dirFor(p, false);
+          const file = await (await d.getFileHandle(name)).getFile();
+          const url = URL.createObjectURL(file);
+          thumbCache.set(key, url);
+          return url;
+        }
+        function fillThumb(tb, p, f) {
+          const c = catOf(p), k = CATS.find(x => x.id === c);
+          tb.innerHTML = '<svg viewBox="0 0 24 24">' + (k ? k.icon : '') + '</svg>';
+          if (c !== 'images' && c !== 'videos') return;
+          thumbUrl(p, f).then(url => {
+            const m = document.createElement(c === 'images' ? 'img' : 'video');
+            m.onload = m.onloadeddata = () => { tb.textContent = ''; tb.appendChild(m); };
+            if (c === 'videos') { m.muted = true; m.preload = 'auto'; m.src = url + '#t=0.5'; }
+            else m.src = url;
+          }).catch(() => {});
+        }
+        function treeNode(n, prefix, parent) {
+          Object.keys(n.d).sort().forEach(name => {
+            const path = prefix + name + '/', det = document.createElement('details'), sm = document.createElement('summary');
+            det.open = !treeClosed[path];
+            det.ontoggle = () => { treeClosed[path] = !det.open; };
+            sm.textContent = name;
+            det.appendChild(sm);
+            treeNode(n.d[name], path, det);
+            parent.appendChild(det);
+          });
+          n.f.forEach(f => {
+            const row = document.createElement('div'), dot = document.createElement('i'), nm = document.createElement('span'), sz = document.createElement('em'), del = document.createElement('button');
+            row.className = 'tf ' + f.st;
+            row.title = f.name + ' · ' + TREE_TIP[f.st];
+            nm.textContent = f.name;
+            nm.onclick = () => openFile(prefix + f.name);
+            sz.textContent = fmtSize(f.size);
+            del.className = 'del'; del.textContent = '✕'; del.title = 'Delete ' + f.name;
+            del.onclick = ev => { ev.stopPropagation(); deleteFile(prefix + f.name); };
+            const dt = new Date(f.mtime), dE = document.createElement('em'), tE = document.createElement('em'), yE = document.createElement('em');
+            dE.textContent = dt.toLocaleDateString();
+            tE.textContent = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            yE.textContent = f.name.lastIndexOf('.') > 0 ? f.name.split('.').pop().toUpperCase() : 'FILE';
+            const tb = document.createElement('div');
+            tb.className = 'tb';
+            tb.onclick = () => openFile(prefix + f.name);
+            fillThumb(tb, prefix + f.name, f);
+            row.append(dot, tb, nm, dE, tE, yE, sz, del);
+            parent.appendChild(row);
+          });
+        }
+        function drawTree(loc, rem) {
+          const files = {};
+          loc.forEach((v, k) => { files[k] = { l: v, r: null }; });
+          Object.keys(rem).forEach(k => {
+            if (rem[k].deleted) return;
+            (files[k] = files[k] || { l: null, r: null }).r = rem[k];
+          });
+          lastLoc = loc; lastRem = rem;
+          const allPaths = Object.keys(files).sort(), sig = [], tree = { d: {}, f: [] };
+          const paths = allPaths;
+          let ok = 0, pend = 0;
+          paths.forEach(path => {
+            const f = files[path], st = f.l && f.r ? (f.l.hash === f.r.hash ? 'ok' : 'diff') : (f.l ? 'loc' : 'cld');
+            const parts = path.split('/'), name = parts.pop(), size = (f.l || f.r).size, mtime = (f.l || f.r).mtime;
+            let n = tree;
+            parts.forEach(s => { n = n.d[s] || (n.d[s] = { d: {}, f: [] }); });
+            n.f.push({ name, st, size, mtime });
+            sig.push(path + '|' + st + '|' + size + '|' + mtime);
+            if (st === 'ok') ok++; else pend++;
+          });
+          const sg = root.name + '#' + curCat + '#' + sig.join('\n');
+          if (sg === treeSig) return;
+          treeSig = sg;
+          const el = $('tree'), keep = el.scrollTop, head = document.createElement('div');
+          el.textContent = '';
+          head.className = 'th';
+          head.textContent = root.name + ' · ' + paths.length + ' files · ' + ok + ' synced' + (pend ? ' · ' + pend + ' pending' : '');
+          el.appendChild(head);
+          renderBrowser(el, allPaths, files);
+          el.scrollTop = keep;
+          return;
+        }
+        
+        let lastTick = 0, tickWorker = null;
+        function startLoop() {
+          if (timer) clearInterval(timer);
+          if (tickWorker) { tickWorker.terminate(); tickWorker = null; }
+          lastTick = Date.now();
+          const tick = () => {
+            const now = Date.now(), gap = now - lastTick;
+            if (gap < POLL_MS - 500) return;
+            lastTick = now;
+            if (gap > POLL_MS * 3) log('warn', 'poll was delayed ' + Math.round(gap / 1000) + ' s (browser throttles hidden tabs; keep this page visible or in its own window)');
+            if (!paused) cycle('auto');
+          };
+          timer = setInterval(tick, POLL_MS);
+          try {
+            tickWorker = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(1)},' + POLL_MS + ')'], { type: 'text/javascript' })));
+            tickWorker.onmessage = tick;
+          } catch (e) { tickWorker = null; }
+        }
+        
+        async function useFolder(h, fresh) {
+          root = h; announced = false; treeSig = '';
+          $('bSetup').classList.add('conn');
+          $('bSetup').querySelector('span').textContent = 'Folder Connected';
+          if (fresh) { base = {}; hcache.clear(); saveBase(); }
+          log('ok', 'folder connected: "' + h.name + '"' + (fresh ? ' (new connection, sync history reset)' : ' (restored)'));
+          startLoop();
+          await cycle('connect');
+        }
+        async function setup() {
+          if (!window.showDirectoryPicker) { log('err', 'showDirectoryPicker is not available: use desktop Chrome or Edge over https'); return; }
+          log('info', NAME + ' setup: pick where the ' + NAME + ' folder should be created (browser will ask for permission)');
+          let parent, h, existed = true;
+          try { parent = await window.showDirectoryPicker({ mode: 'readwrite', id: 'fftsyncparent', startIn: 'documents' }); }
+          catch (e) { log('warn', 'setup cancelled: ' + e.name); return; }
+          try {
+            if (parent.name === NAME) h = parent;
+            else {
+              try { await parent.getDirectoryHandle(NAME); } catch (e) { existed = false; }
+              h = await parent.getDirectoryHandle(NAME, { create: true });
+            }
+          } catch (e) { log('err', 'could not create ' + NAME + ': ' + e.message); return; }
+          log('ok', 'permission granted · folder ' + NAME + (existed ? ' ready (already existed)' : ' CREATED') + ' inside "' + parent.name + '"');
+          await idbSet(HANDLE_KEY, h);
+          await useFolder(h, true);
+          log('ok', NAME + ' connected: cloud files downloaded, auto-sync running (add/edit/delete syncs both ways)');
+        }
+        
+        const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf' };
+        var viewOv = null, viewUrl = null;
+        var viewCss = document.createElement('style');
+        viewCss.textContent = '#viewOv{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;gap:10px;padding:12px;background:rgba(2,14,20,.96)}'
+          + '#viewOv .vh{display:flex;align-items:center;justify-content:space-between;gap:10px}'
+          + '#viewOv .vn{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+          + '#viewOv .vb{padding:8px 14px;color:var(--tx);background:transparent;border:1px solid var(--line);border-radius:10px;cursor:pointer;font:inherit;text-decoration:none}'
+          + '#viewOv .vb:hover{border-color:var(--up)}'
+          + '#viewOv .vc{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}'
+          + '#viewOv .vc img,#viewOv .vc video{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}'
+          + '#viewOv .vc audio{width:min(560px,100%)}'
+          + '#viewOv .vc iframe{width:100%;height:100%;border:0;border-radius:8px;background:#fff}';
+        document.head.appendChild(viewCss);
+        function viewKey(e) { if (e.key === 'Escape') viewClose(); }
+        function viewClose() {
+          document.removeEventListener('keydown', viewKey);
+          if (viewUrl) URL.revokeObjectURL(viewUrl);
+          viewUrl = null;
+          if (viewOv) viewOv.remove();
+          viewOv = null;
+        }
+        async function openFile(p) {
+          try {
+            const vd = await dirFor(p, false), file = await (await vd.d.getFileHandle(vd.name)).getFile();
+            const ext = p.split('.').pop().toLowerCase(), cat = catOf(p);
+            const TXT = { pdf: 'application/pdf', txt: 'text/plain;charset=utf-8', csv: 'text/plain;charset=utf-8', md: 'text/plain;charset=utf-8' };
+            viewClose();
+            viewUrl = URL.createObjectURL(TXT[ext] ? file.slice(0, file.size, TXT[ext]) : file);
+            var el;
+            if (cat === 'images') { el = document.createElement('img'); el.src = viewUrl; }
+            else if (cat === 'videos') { el = document.createElement('video'); el.src = viewUrl; el.controls = true; el.autoplay = true; }
+            else if (cat === 'music') { el = document.createElement('audio'); el.src = viewUrl; el.controls = true; el.autoplay = true; }
+            else if (TXT[ext]) { el = document.createElement('iframe'); el.src = viewUrl; }
+            else { el = document.createElement('div'); el.className = 'pe'; el.textContent = 'No preview for this file type. Use Download.'; }
+            viewOv = document.createElement('div');
+            viewOv.id = 'viewOv';
+            var hd = document.createElement('div'), nmE = document.createElement('div'), dl = document.createElement('a'), xb = document.createElement('button'), vc = document.createElement('div');
+            hd.className = 'vh';
+            nmE.className = 'vn'; nmE.textContent = p.split('/').pop();
+            dl.className = 'vb'; dl.textContent = 'Download'; dl.href = viewUrl; dl.download = vd.name;
+            xb.className = 'vb'; xb.textContent = '✕'; xb.setAttribute('aria-label', 'Close');
+            xb.onclick = viewClose;
+            vc.className = 'vc';
+            vc.onclick = ev => { if (ev.target === vc) viewClose(); };
+            hd.append(nmE, dl, xb);
+            vc.appendChild(el);
+            if (cat === 'videos' || cat === 'music') {
+              el.onerror = () => {
+                var msg = document.createElement('div');
+                msg.className = 'pe';
+                msg.textContent = 'This format can’t be played in the browser. Use Download to open it with another app.';
+                if (el.parentNode) el.replaceWith(msg);
+              };
+            }
+            viewOv.append(hd, vc);
+            document.body.appendChild(viewOv);
+            document.addEventListener('keydown', viewKey);
+          } catch (e) { log('warn', 'cannot open ' + p + ': ' + e.message + ' (it may still be downloading)'); }
+        }
+        async function deleteFile(p) {
+          if (!root) return;
+          try {
+            try { await deleteLocal(p); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+            await deleteCloud(p);
+            hcache.delete(p); delete base[p]; saveBase();
+            log('ok', 'deleted ' + p);
+            cycle('manual');
+          } catch (e) { log('err', 'delete ' + p + ' failed: ' + e.message); }
+        }
+        async function lockSync() {
+          while (busy) await sleep(200);
+          busy = true; busySince = Date.now();
+        }
+        async function pruneEmpty(dir) {
+          let empty = true;
+          const subs = [];
+          for await (const [name, h] of dir.entries()) {
+            if (h.kind === 'directory' && !SKIP_DIRS.has(name)) subs.push(name); else empty = false;
+          }
+          for (const s of subs) {
+            if (await pruneEmpty(await dir.getDirectoryHandle(s))) await dir.removeEntry(s); else empty = false;
+          }
+          return empty;
+        }
+        
+        async function saveMaster() {
+          if (!root) { log('warn', 'connect the ' + NAME + ' folder first'); return; }
+          if (!confirm('Save the current ' + NAME + ' folder as the new master version?\nThis replaces the previously saved master.')) return;
+          await lockSync();
+          try {
+            setStatus('syncing', 'Saving master…');
+            const paths = Array.from((await localState()).keys());
+            if (!paths.length) { log('warn', 'folder is empty: master not changed'); return; }
+            const oldMeta = (await db('GET', 'master/meta', undefined, true)) || {}, meta = {};
+            for (let i = 0; i < paths.length; i++) {
+              const p = paths[i], l = await readLocal(p), key = keyOf(p);
+              await db('PUT', 'master/blobs/' + key, b64enc(l.buf), true);
+              meta[key] = { path: p, hash: l.hash, size: l.buf.byteLength };
+              if ((i + 1) % 10 === 0) log('info', 'master: ' + (i + 1) + '/' + paths.length + ' files saved');
+            }
+            await db('PUT', 'master/meta', meta, true);
+            await db('PUT', 'master/info', { savedAt: Date.now(), count: paths.length, by: DEVICE }, true);
+            for (const key in oldMeta) if (!meta[key]) await db('DELETE', 'master/blobs/' + key, undefined, true);
+            log('ok', 'MASTER saved: ' + paths.length + ' files');
+          } catch (e) { log('err', 'save master failed: ' + e.message); }
+          finally { busy = false; }
+        }
+        async function restoreMaster() {
+          if (!root) { log('warn', 'connect the ' + NAME + ' folder first'); return; }
+          let info;
+          try { info = await db('GET', 'master/info', undefined, true); }
+          catch (e) { log('err', 'cannot reach cloud: ' + e.message); return; }
+          if (!info) { log('warn', 'no master saved yet: use the save-master button first'); return; }
+          if (!confirm('WIPE the current ' + NAME + ' folder and restore the master saved ' + new Date(info.savedAt).toLocaleString() + ' (' + info.count + ' files)?\n\nFiles that are not in the master will be deleted here and in the cloud.')) return;
+          let wiping = false;
+          await lockSync();
+          try {
+            setStatus('syncing', 'Restoring master…');
+            const meta = (await db('GET', 'master/meta', undefined, true)) || {}, keys = Object.keys(meta), files = [];
+            if (!keys.length) throw new Error('master is empty');
+            for (const k of keys) {
+              const m = meta[k], b = await db('GET', 'master/blobs/' + k, undefined, true);
+              if (b == null) throw new Error('master content missing for ' + m.path);
+              const bytes = b64dec(b);
+              if (await sha(bytes) !== m.hash) throw new Error('master file damaged: ' + m.path);
+              files.push({ p: m.path, bytes });
+            }
+            log('info', 'master verified: ' + files.length + ' files, wiping folder');
+            wiping = true; paused = true;
+            const handles = new Map();
+            await scan(root, '', handles);
+            for (const [p, h] of handles) {
+              if ((await h.getFile()).size > MAX_BYTES) { log('warn', 'kept ' + p + ' (too large to sync)'); continue; }
+              await deleteLocal(p); hcache.delete(p);
+            }
+            await pruneEmpty(root);
+            for (const f of files) { await writeLocal(f.p, f.bytes); hcache.delete(f.p); }
+            log('ok', 'MASTER restored: ' + files.length + ' files written');
+          } catch (e) {
+            log('err', 'restore master failed: ' + e.message);
+            if (wiping) {
+              setStatus('paused', 'Restore failed');
+              log('err', 'restore stopped midway: auto-sync paused so the cloud stays untouched. Click restore again to retry.');
+              return;
+            }
+          } finally { busy = false; }
+          paused = false;
+          cycle('restore');
+        }
+        
+        const CRC_T = (() => {
+          const t = [];
+          for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+          return t;
+        })();
+        function crc32(b) {
+          let c = 0xFFFFFFFF;
+          for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8);
+          return (c ^ 0xFFFFFFFF) >>> 0;
+        }
+        async function downloadZip() {
+          if (!root) { log('warn', 'connect the ' + NAME + ' folder first'); return; }
+          try {
+            let fh = null;
+            if (window.showSaveFilePicker) {
+              try { fh = await window.showSaveFilePicker({ suggestedName: NAME + '.zip', types: [{ description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } }] }); }
+              catch (e) { if (e.name === 'AbortError') { log('warn', 'zip save cancelled'); return; } log('warn', 'save dialog unavailable: ' + e.name); }
+            }
+            const handles = new Map();
+            await scan(root, '', handles);
+            const enc = new TextEncoder(), parts = [], central = [];
+            let offset = 0, csize = 0, count = 0;
+            for (const [p, h] of handles) {
+              const f = await h.getFile(), data = new Uint8Array(await f.arrayBuffer()), name = enc.encode(p), crc = crc32(data), d = new Date(f.lastModified);
+              const dt = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+              const tm = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF;
+              const lh = new DataView(new ArrayBuffer(30));
+              lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+              lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true);
+              lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+              const ch = new DataView(new ArrayBuffer(46));
+              ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+              ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true);
+              ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+              parts.push(lh.buffer, name, data);
+              central.push(ch.buffer, name);
+              csize += 46 + name.length;
+              offset += 30 + name.length + data.length;
+              count++;
+            }
+            const end = new DataView(new ArrayBuffer(22));
+            end.setUint32(0, 0x06054b50, true); end.setUint16(8, count, true); end.setUint16(10, count, true);
+            end.setUint32(12, csize, true); end.setUint32(16, offset, true);
+            const blob = new Blob(parts.concat(central, [end.buffer]), { type: 'application/zip' });
+            if (fh) {
+              const w = await fh.createWritable();
+              await w.write(blob); await w.close();
+            } else {
+              const url = URL.createObjectURL(blob), a = document.createElement('a');
+              a.href = url; a.download = NAME + '.zip';
+              document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 60000);
+            }
+            log('ok', NAME + '.zip saved (' + count + ' files, ' + blob.size + ' B)');
+          } catch (e) { log('err', 'zip failed: ' + e.message); }
+        }
+        
+        async function resumeFolder() {
+          try {
+            const h = await idbGet(HANDLE_KEY);
+            if (!h) return false;
+            const p = await h.requestPermission({ mode: 'readwrite' });
+            log('info', 'folder permission: ' + p);
+            if (p !== 'granted') return false;
+            await useFolder(h, false);
+            return true;
+          } catch (e) { log('warn', 'could not reconnect saved folder: ' + e.message); return false; }
+        }
+        function armReconnect() {
+          const go = async ev => {
+            if (root) { document.removeEventListener('click', go, true); document.removeEventListener('keydown', go, true); return; }
+            if (ev.target.closest && ev.target.closest('.bar')) return;
+            document.removeEventListener('click', go, true);
+            document.removeEventListener('keydown', go, true);
+            if (!(await resumeFolder())) setStatus('paused', 'Click ' + NAME + ' icon to choose folder');
+          };
+          document.addEventListener('click', go, true);
+          document.addEventListener('keydown', go, true);
+        }
+        $('bSetup').onclick = async () => {
+          if (root) { if (!confirm('Switch to a different folder? The current connection will be replaced.')) return; }
+          else if ((await resumeFolder()) && root) return;
+          await setup();
+        };
+        $('bRefresh').onclick = async () => {
+          if (!root) { await resumeFolder(); return; }
+          treeSig = '';
+          cycle('manual');
+        };
+        const HELP_HTML = $('tree').innerHTML;
+        $('bHelp').onclick = () => {
+          let ov = $('helpOv');
+          if (ov) { ov.remove(); return; }
+          ov = document.createElement('div');
+          ov.id = 'helpOv';
+          ov.innerHTML = HELP_HTML;
+          ov.onclick = () => ov.remove();
+          document.body.appendChild(ov);
+        };
+        var progEl = null, progNames = null, progDone = 0, progHide = 0;
+        var progCss = document.createElement('style');
+        progCss.textContent = '#progOv{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;width:min(420px,calc(100% - 24px));padding:14px 16px;border:1px solid rgba(125,180,255,.3);border-radius:14px;background:rgba(4,32,43,.97);box-shadow:0 10px 30px rgba(0,0,0,.5);color:var(--tx)}'
+          + '#progOv .pgt{display:flex;justify-content:space-between;gap:8px;font-weight:600;margin-bottom:8px}'
+          + '#progOv .pgb{height:10px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}'
+          + '#progOv .pgf{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#7db4ff,#4fd1a1);transition:width .25s ease}'
+          + '#progOv .pgs{margin-top:8px;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}';
+        document.head.appendChild(progCss);
+        function progShow(title) {
+          clearTimeout(progHide);
+          if (progEl) progEl.remove();
+          progEl = document.createElement('div');
+          progEl.id = 'progOv';
+          progEl.innerHTML = '<div class="pgt"><span class="pgh"></span><span class="pgp">0%</span></div><div class="pgb"><div class="pgf"></div></div><div class="pgs"></div>';
+          progEl.querySelector('.pgh').textContent = title;
+          document.body.appendChild(progEl);
+        }
+        function progSet(pct, txt) {
+          if (!progEl) return;
+          progEl.querySelector('.pgf').style.width = pct + '%';
+          progEl.querySelector('.pgp').textContent = pct + '%';
+          progEl.querySelector('.pgs').textContent = txt;
+        }
+        function progUp(p) {
+          if (!progNames || !progNames.has(p)) return;
+          progDone++;
+          progSet(50 + Math.round(50 * progDone / progNames.size), 'Uploading ' + progDone + ' of ' + progNames.size + ' · ' + p.split('/').pop());
+        }
+        function progEnd(msg) {
+          if (!progEl) return;
+          progSet(100, msg);
+          progNames = null;
+          var el = progEl;
+          progHide = setTimeout(() => { el.remove(); if (progEl === el) progEl = null; }, 2000);
+        }
+        async function addFilesToFolder(files) {
+          var list = Array.prototype.slice.call(files), added = [], skipped = 0;
+          if (!root || !list.length) return;
+          log('info', 'adding ' + list.length + ' file(s) from the phone to ' + root.name);
+          progNames = null; progDone = 0;
+          progShow('Adding ' + list.length + ' file(s) to ' + NAME);
+          progSet(0, 'Starting…');
+          for (var i = 0; i < list.length; i++) {
+            var f = list[i], name = f.name, n = 1;
+            var dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+            try {
+              if (f.size > MAX_BYTES) { skipped++; log('warn', 'skipping ' + name + ' (' + f.size + ' bytes > limit)'); continue; }
+              var free = false;
+              while (!free) {
+                try { await root.getFileHandle(name); name = stem + ' (' + (++n) + ')' + ext; }
+                catch (e) {
+                  if (e.name === 'NotFoundError') free = true;
+                  else if (e.name === 'TypeMismatchError') name = stem + ' (' + (++n) + ')' + ext;
+                  else throw e;
+                }
+              }
+              await writeLocal(name, f);
+              added.push(name);
+              progSet(Math.round(50 * (i + 1) / list.length), 'Copying ' + (i + 1) + ' of ' + list.length + ' · ' + name);
+              log('ok', 'added ' + name);
+            } catch (e) { skipped++; log('err', 'add ' + name + ' failed: ' + e.message); }
+          }
+          log('ok', 'added ' + added.length + ' file(s)' + (skipped ? ', ' + skipped + ' skipped' : '') + ', syncing now');
+          if (added.length && catOf(added[0]) !== 'others') curCat = catOf(added[0]);
+          treeSig = '';
+          if (!added.length) { progEnd('Nothing was added'); return; }
+          progNames = new Set(added); progDone = 0;
+          progSet(50, 'Uploading to cloud…');
+          for (var tr = 0; tr < 5 && progNames && progDone < progNames.size; tr++) {
+            await cycle('manual');
+            if (progNames && progDone < progNames.size) await sleep(1500);
+          }
+          progEnd('Done · ' + added.length + ' file(s) added');
+        }
+        var addInp = document.createElement('input');
+        addInp.type = 'file';
+        addInp.multiple = true;
+        addInp.style.display = 'none';
+        document.body.appendChild(addInp);
+        var addStage = new Map(), addCat = 'images', addOv = null, addUrls = [], addLimit = 200;
+        var addCss = document.createElement('style');
+        addCss.textContent = '#addOv{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;gap:10px;padding:12px;background:#04202b;color:var(--tx)}'
+          + '#addOv .ah{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:16px}'
+          + '#addOv .at,#addOv .aa{display:flex;gap:8px;flex-wrap:wrap}'
+          + '#addOv .af{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--mut);font-size:13px}'
+          + '#addOv .ab{padding:8px 14px;color:var(--tx);background:transparent;border:1px solid var(--line);border-radius:10px;cursor:pointer;font:inherit}'
+          + '#addOv .ab.on{border-color:var(--up);background:rgba(125,180,255,.12)}'
+          + '#addOv .ab.go{background:linear-gradient(135deg,#2f7fb3,#2aa59b);border-color:transparent;color:#fff;font-weight:600}'
+          + '#addOv .ab[disabled]{opacity:.45;cursor:default}'
+          + '#addOv .av{flex:1 1 0;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:12px}'
+          + '#addOv .pc input{position:absolute;top:8px;right:8px;width:22px;height:22px;z-index:2;pointer-events:none}'
+          + '#addOv .pc{cursor:pointer}'
+          + '#addOv .pc.sel{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}';
+        addCss.textContent += '#addOv{background:radial-gradient(1100px 600px at 15% -10%,#0d4257 0%,transparent 60%),radial-gradient(900px 500px at 105% 115%,#0b3340 0%,transparent 55%),#04202b}'
+          + '#addOv .av{background:rgba(255,255,255,.025);border-color:rgba(125,180,255,.2);border-radius:16px;padding:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 10px 30px rgba(0,0,0,.3);scrollbar-width:thin;scrollbar-color:#2f7fb3 transparent}'
+          + '#addOv .abar{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:8px 12px;border:1px solid rgba(125,180,255,.2);border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));box-shadow:0 -6px 26px rgba(0,0,0,.3)}'
+          + '#addOv .abar .at{flex:1 0 100%;justify-content:center}'
+          + '#addOv .abar .aa{flex:1 0 100%;justify-content:center}'
+          + '#addOv .abar .af{flex:1 0 100%}'
+          + '#addOv .ct{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:82px;padding:6px 14px;color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:12px;cursor:pointer;font:inherit;transition:all .15s ease}'
+          + '#addOv .ct:hover{color:var(--tx)}'
+          + '#addOv .ct.on{color:var(--tx);background:linear-gradient(135deg,rgba(125,180,255,.3),rgba(79,209,161,.2));border-color:var(--up);box-shadow:0 0 18px rgba(125,180,255,.3)}'
+          + '#addOv .ct svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}'
+          + '#addOv .ct b{font-size:12px;font-weight:600}'
+          + '#addOv .ct small{font-size:11px}';
+        document.head.appendChild(addCss);
+        function addAccept(id) {
+          if (id === 'images') return 'image/*';
+          if (id === 'videos') return 'video/*';
+          if (id === 'music') return 'audio/*';
+          var k = CATS.find(z => z.id === id);
+          return k && k.ext ? k.ext.split(' ').map(x => '.' + x).join(',') : '';
+        }
+        function addStageFiles(files, sel) {
+          if (!addOv) return;
+          var first = null;
+          files.forEach(f => {
+            var key = f.name + '|' + f.size + '|' + f.lastModified;
+            if (catOf(f.name) === 'others') return;
+            if (!addStage.has(key)) { addStage.set(key, { f: f, sel: sel, url: null }); if (!first) first = f; }
+          });
+          if (first) {
+            var cur = Array.from(addStage.values());
+            if (!cur.some(x => catOf(x.f.name) === addCat)) {
+              var kc = CATS.find(c => cur.some(x => catOf(x.f.name) === c.id));
+              if (kc) addCat = kc.id;
+            }
+          }
+          if (addOv) addRender();
+        }
+        async function addScanDir(dir, depth, out) {
+          for await (const [n, h] of dir.entries()) {
+            if (out.length >= 5000) return;
+            if (h.kind === 'directory') { if (depth < 6 && n[0] !== '.') await addScanDir(h, depth + 1, out); }
+            else { try { out.push(await h.getFile()); } catch (e) {} }
+          }
+        }
+        function addCount() {
+          var all = Array.from(addStage.values()), sel = all.filter(x => x.sel), bytes = 0;
+          sel.forEach(x => { bytes += x.f.size; });
+          addOv.querySelector('.as').textContent = all.length + ' picked · ' + sel.length + ' selected · ' + fmtSize(bytes);
+          var go = addOv.querySelector('.go');
+          go.textContent = 'Add ' + sel.length + ' to ' + NAME;
+          go.disabled = !sel.length;
+        }
+        function addRender() {
+          var tabs = addOv.querySelector('.at'), grid = addOv.querySelector('.av'), all = Array.from(addStage.values());
+          var pv = document.createElement('div'), full = all.filter(x => catOf(x.f.name) === addCat).sort((a, b) => b.f.lastModified - a.f.lastModified), list = full.slice(0, addLimit);
+          tabs.textContent = ''; grid.textContent = ''; pv.className = 'pv';
+          CATS.forEach(c => {
+            if (c.id === 'others') return;
+            var b = document.createElement('button');
+            b.className = 'ct' + (c.id === addCat ? ' on' : '');
+            b.innerHTML = '<svg viewBox="0 0 24 24">' + c.icon + '</svg><b>' + c.name + '</b><small>' + all.filter(x => catOf(x.f.name) === c.id).length + '</small>';
+            b.onclick = () => {
+              addCat = c.id;
+              addRender();
+            };
+            tabs.appendChild(b);
+          });
+          if (!list.length) {
+            var e = document.createElement('div');
+            e.className = 'pe';
+            e.textContent = 'Tap here to choose files from your device.';
+            e.style.cursor = 'pointer';
+            e.onclick = () => { addInp.accept = addAccept(addCat); addInp.click(); };
+            pv.appendChild(e);
+          }
+          list.forEach(x => {
+            var card = document.createElement('div'), pt = document.createElement('div'), info = document.createElement('div');
+            var nm = document.createElement('div'), mt = document.createElement('div'), cb = document.createElement('input');
+            var cid = catOf(x.f.name), kk = CATS.find(z => z.id === cid);
+            card.className = 'pc' + (x.sel ? ' sel' : '');
+            card.title = x.f.name;
+            pt.className = 'pt';
+            pt.innerHTML = '<svg viewBox="0 0 24 24">' + (kk ? kk.icon : '') + '</svg>';
+            if (cid === 'images' || cid === 'videos') {
+              if (!x.url) { x.url = URL.createObjectURL(x.f); addUrls.push(x.url); }
+              var m = document.createElement(cid === 'images' ? 'img' : 'video');
+              m.onload = m.onloadeddata = () => { pt.textContent = ''; pt.appendChild(m); };
+              if (cid === 'videos') { m.muted = true; m.preload = 'metadata'; m.src = x.url + '#t=0.5'; }
+              else m.src = x.url;
+            }
+            info.className = 'pi';
+            nm.className = 'pn'; nm.textContent = x.f.name;
+            mt.className = 'pm'; mt.textContent = fmtSize(x.f.size);
+            cb.type = 'checkbox'; cb.checked = x.sel;
+            card.onclick = () => { x.sel = !x.sel; cb.checked = x.sel; card.classList.toggle('sel', x.sel); addCount(); };
+            info.append(nm, mt);
+            var bd = document.createElement('span'), ix = x.f.name.lastIndexOf('.');
+            bd.className = 'bd';
+            bd.textContent = ix > 0 ? x.f.name.slice(ix + 1).toUpperCase() : 'FILE';
+            card.append(pt, bd, cb, info);
+            pv.appendChild(card);
+          });
+          grid.appendChild(pv);
+          if (full.length > list.length) {
+            var mb = document.createElement('button');
+            mb.className = 'ab';
+            mb.style.cssText = 'display:block;margin:16px auto 0';
+            mb.textContent = 'Show more (' + (full.length - list.length) + ' left)';
+            mb.onclick = () => { addLimit += 200; addRender(); };
+            grid.appendChild(mb);
+          }
+          addCount();
+        }
+        function addClose() {
+          addUrls.forEach(u => URL.revokeObjectURL(u));
+          addUrls = [];
+          addLimit = 200;
+          addStage.clear();
+          if (addOv) addOv.remove();
+          addOv = null;
+        }
+        function addOpen() {
+          if (addOv) return;
+          addOv = document.createElement('div');
+          addOv.id = 'addOv';
+          addOv.innerHTML = '<div class="ah"><span>Add files to ' + NAME + '</span><button class="ab xc" aria-label="Close">✕</button></div>'
+              + '<div class="av"></div>'
+              + '<div class="abar"><div class="at"></div>'
+              + '<div class="af"><span class="as"></span><button class="ab sa">Select all</button><button class="ab go">Add</button></div></div>';
+          document.body.appendChild(addOv);
+          addOv.querySelector('.xc').onclick = addClose;
+          addOv.querySelector('.sa').onclick = () => {
+            var list = Array.from(addStage.values()).filter(x => catOf(x.f.name) === addCat);
+            var every = list.length > 0 && list.every(x => x.sel);
+            list.forEach(x => { x.sel = !every; });
+            addRender();
+          };
+          addOv.querySelector('.go').onclick = async () => {
+            var picks = Array.from(addStage.values()).filter(x => x.sel).map(x => x.f);
+            if (!picks.length) return;
+            addClose();
+            try { await addFilesToFolder(picks); } catch (e) { log('err', 'add files failed: ' + e.message); }
+          };
+          addRender();
+          addAuto();
+        }
+        function addAuto() {
+          addInp.accept = '';
+          addInp.click();
+        }
+        addInp.onchange = () => {
+          var picked = Array.prototype.slice.call(addInp.files);
+          addInp.value = '';
+          addStageFiles(picked, true);
+        };
+        $('bAdd').onclick = () => {
+          if (!root) { log('warn', 'connect the folder first: click Add Pictures Folder'); setStatus('paused', 'Connect a folder first'); return; }
+          addOpen();
+        };
+        $('bZip').onclick = downloadZip;
+        $('bMaster').onclick = saveMaster;
+        $('bRestore').onclick = restoreMaster;
+        $('bClear').onclick = () => { lines.length = 0; logEl.textContent = ''; };
+        const THEME_KEY = 'fftsync.theme';
+        function applyTheme(t) {
+          const mode = t === 'warm' ? 'warm' : 'ocean';
+          if (mode === 'warm') document.documentElement.setAttribute('data-theme', 'warm');
+          else document.documentElement.removeAttribute('data-theme');
+          try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
+          const lbl = $('bTheme') && $('bTheme').querySelector('span');
+          if (lbl) lbl.textContent = mode === 'warm' ? 'Warm' : 'Theme';
+        }
+        applyTheme((() => { try { return localStorage.getItem(THEME_KEY) || 'ocean'; } catch (e) { return 'ocean'; } })());
+        $('bTheme').onclick = () => {
+          applyTheme(document.documentElement.getAttribute('data-theme') === 'warm' ? 'ocean' : 'warm');
+        };
+        $('bCopy').onclick = async () => {
+          const text = lines.join('\n');
+          try { await navigator.clipboard.writeText(text); log('ok', 'log copied (' + lines.length + ' lines)'); }
+          catch (e) {
+            const ta = document.createElement('textarea');
+            ta.value = text; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); ta.remove();
+            log('ok', 'log copied (fallback, ' + lines.length + ' lines)');
+          }
+        };
+        document.addEventListener('visibilitychange', () => {
+          log('net', 'tab ' + document.visibilityState);
+          if (document.visibilityState === 'visible' && !paused) cycle('tab visible');
+        });
+        window.addEventListener('error', e => log('err', 'uncaught: ' + e.message));
+        window.addEventListener('unhandledrejection', e => log('err', 'unhandled: ' + (e.reason && e.reason.message || e.reason)));
+        
+        (async function init() {
+          log('info', NAME + ' Sync v' + VERSION + ' · device ' + DEVICE);
+          try { if (navigator.locks) navigator.locks.request('fftsync-keepalive', () => new Promise(() => {})); } catch (e) {}
+          log('info', 'secure context: ' + window.isSecureContext + ' · folder API: ' + !!window.showDirectoryPicker + ' · crypto: ' + !!(window.crypto && crypto.subtle));
+          log('info', 'cloud: ' + DB_URL + '/' + DB_PATH);
+          try {
+            const m = (await db('GET', 'meta')) || {};
+            log('ok', 'cloud reachable, ' + Object.keys(m).length + ' entries');
+            setStatus('idle', 'No folder');
+          } catch (e) { log('err', 'cloud check failed: ' + e.message); setStatus('error', 'Cloud unreachable'); }
+          try {
+            const h = await idbGet(HANDLE_KEY);
+            if (h) {
+              const p = await h.queryPermission({ mode: 'readwrite' });
+              log('info', 'saved folder "' + h.name + '", permission: ' + p);
+              if (p === 'granted') await useFolder(h, false);
+              else {
+                setStatus('paused', 'Click anywhere to reconnect "' + h.name + '"');
+                log('info', 'click anywhere on the page to reconnect the saved folder');
+                $('tree').innerHTML = '<div class="te">Click anywhere to reconnect</div>';
+                armReconnect();
+              }
+            }
+          } catch (e) { log('warn', 'could not restore saved folder: ' + e.message); }
+        })();
+        <\/script>
+        </body>
+        </html>
+          </script>
+          <script>
+            (function () {
+              var toggleBtn = document.getElementById('sendFileToggleBtn');
+              var fmWrap = document.getElementById('fileManagerWrap');
+              var fmFrame = document.getElementById('fileManagerFrame');
+              var fmSrc = document.getElementById('fftSyncSource');
+              var fmLoaded = false;
+              if (!toggleBtn || !fmWrap || !fmFrame || !fmSrc) return;
+              toggleBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                var open = !fmWrap.classList.contains('open');
+                if (open && !fmLoaded) {
+                  fmFrame.srcdoc = fmSrc.textContent.trim().split('<\\/script>').join('<' + '/script>');
+                  fmLoaded = true;
+                }
+                fmWrap.classList.toggle('open', open);
+                toggleBtn.classList.toggle('fm-open', open);
+                toggleBtn.textContent = open ? 'Back to Call' : 'Send file';
+              });
+            })();
+          </script>
+        </body>
+        </html>

@@ -196,36 +196,55 @@
       window.__earlyTier = tier;
       window.__earlyProfile = profile;
 
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        window.__earlyMediaPromise = navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: 'user' },
-            width: { ideal: profile.width },
-            height: { ideal: profile.height },
-            frameRate: { ideal: profile.frameRate }
-          },
-          audio: {
-            echoCancellation: window.__AUDIO_FX,
-            noiseSuppression: window.__AUDIO_FX,
-            autoGainControl: window.__AUDIO_FX,
-            sampleRate: profile.audioSampleRate
-          }
-        }).catch(function () {
-          return navigator.mediaDevices.getUserMedia({
-            video: true,
-            audio: { echoCancellation: window.__AUDIO_FX, noiseSuppression: window.__AUDIO_FX }
-          });
-        }).catch(function () {
-          return navigator.mediaDevices.getUserMedia({
-            video: false,
-            audio: { echoCancellation: window.__AUDIO_FX, noiseSuppression: window.__AUDIO_FX }
-          });
-        }).catch(function () {
-          return null;
-        });
-      } else {
-        window.__earlyMediaPromise = Promise.resolve(null);
-      }
+      var releaseMedia;
+            var starting = false;
+            window.__earlyMediaPromise = new Promise(function (resolve) { releaseMedia = resolve; });
+      
+            window.__start = function () {
+              if (starting) return;
+              var btn = document.getElementById('startBtn');
+              var msg = document.getElementById('startMsg');
+              var md = navigator.mediaDevices;
+              if (!md || !md.getUserMedia) {
+                msg.textContent = 'यह लिंक Chrome या Safari में खोलें।';
+                return;
+              }
+              starting = true;
+              btn.disabled = true;
+              btn.textContent = 'शुरू हो रहा है…';
+              msg.textContent = '';
+              md.getUserMedia({
+                video: {
+                  facingMode: { ideal: 'user' },
+                  width: { ideal: profile.width },
+                  height: { ideal: profile.height },
+                  frameRate: { ideal: profile.frameRate }
+                },
+                audio: {
+                  echoCancellation: window.__AUDIO_FX,
+                  noiseSuppression: window.__AUDIO_FX,
+                  autoGainControl: window.__AUDIO_FX,
+                  sampleRate: profile.audioSampleRate
+                }
+              }).catch(function (err) {
+                if (err.name === 'NotAllowedError') throw err;
+                return md.getUserMedia({ video: true, audio: true });
+              }).then(function (stream) {
+                document.getElementById('startGate').remove();
+                releaseMedia(stream);
+              }).catch(function (err) {
+                starting = false;
+                btn.disabled = false;
+                btn.textContent = 'फिर कोशिश करें';
+                if (err.name === 'NotAllowedError') {
+                  msg.textContent = 'अनुमति बंद है। ऊपर पते के पास 🔒 या सेटिंग दबाएँ, कैमरा और माइक चालू करें, फिर कोशिश करें।';
+                } else if (err.name === 'NotFoundError') {
+                  msg.textContent = 'कैमरा या माइक नहीं मिला।';
+                } else {
+                  msg.textContent = 'कैमरा या माइक शुरू नहीं हुआ। दूसरे ऐप बंद करके फिर कोशिश करें।';
+                }
+              });
+            };
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -475,7 +494,23 @@
 </head>
 <body>
 
-  <canvas id="bgCanvas"></canvas>
+  <div id="startGate" lang="hi" style="position: fixed; inset: 0; z-index: 9999; background: #000432; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; overflow-y: auto;">
+      <div style="font-size: 1.3rem; font-weight: 600; color: #00E676;">यह सिर्फ़ वन-टू-वन कॉल है (केवल दो लोग)</div>
+      <div style="font-size: 1rem; line-height: 1.7; max-width: 360px;">नीचे "शुरू करें" दबाएँ, फिर कैमरा और माइक के लिए "Allow" (अनुमति दें) चुनें।<br>इनके बिना कॉल शुरू नहीं होगी।</div>
+      <button id="startBtn" type="button" onclick="window.__start()" style="min-width: 220px; height: 58px; border: none; border-radius: 8px; background: #00E676; color: #000432; font-size: 1.35rem; font-weight: 600; cursor: pointer; touch-action: manipulation;">शुरू करें</button>
+      <div id="startMsg" role="alert" style="font-size: 0.95rem; line-height: 1.6; max-width: 360px; min-height: 3em;"></div>
+    </div>
+    <script>
+      if (navigator.permissions) {
+        Promise.all(['camera', 'microphone'].map(function (n) {
+          return navigator.permissions.query({ name: n });
+        })).then(function (list) {
+          if (list.every(function (p) { return p.state === 'granted'; })) window.__start();
+        }).catch(function () {});
+      }
+    </script>
+  
+    <canvas id="bgCanvas"></canvas>
 
   <!-- Full Screen Video Grid Layer -->
   <div id="videoCard" class="fullscreen-video-container" style="display: none;">
@@ -2273,11 +2308,11 @@
       })();
 
       // Clear any leftover signals/buzzes in our RTDB inbox and assign next ID in parallel
-      const idPromise = Promise.all([
-        remove(ref(rtdb, 'family_signals/' + myUid)).catch(() => {}),
-        remove(ref(rtdb, 'family_buzz/' + myUid)).catch(() => {}),
-        get(ref(rtdb, 'family_presence'))
-      ]).then(([, , presenceSnap]) => {
+      const idPromise = mediaPromise.then(() => Promise.all([
+              remove(ref(rtdb, 'family_signals/' + myUid)).catch(() => {}),
+              remove(ref(rtdb, 'family_buzz/' + myUid)).catch(() => {}),
+              get(ref(rtdb, 'family_presence'))
+            ])).then(([, , presenceSnap]) => {
         let maxId = 0;
         const now = Date.now();
         const allNodes = presenceSnap.val() || {};

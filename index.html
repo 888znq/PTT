@@ -69,127 +69,75 @@
         }
       };
 
-      function runCpuMicroBench() {
-        var start = performance.now();
-        var ops = 0;
-        var x = 1.0001;
-        while (performance.now() - start < 10) {
-          for (var i = 0; i < 1000; i++) {
-            x = Math.sqrt(x * 1.00001 + i) + 0.0001;
-          }
-          ops += 1000;
-        }
-        var elapsed = Math.max(1, performance.now() - start);
-        return { opsPerMs: Math.round(ops / elapsed), dummy: x };
-      }
-
-      function detectGpuRenderer() {
-        try {
-          var c = document.createElement('canvas');
-          var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
-          if (!gl) return 'Unavailable';
-          var dbg = gl.getExtension('WEBGL_debug_renderer_info');
-          return dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-        } catch (e) {
-          return 'Standard GPU';
-        }
-      }
-
-      function scoreGpu(rendererStr) {
-        var r = (rendererStr || '').toLowerCase();
-        if (/apple gpu|adreno \(tm\) [789]\d\d|adreno [789]\d\d|immortalis|mali-g[789]\d|rtx|radeon rx|arc|iris xe|m[1234]/.test(r)) {
-          return { tier: 'Flagship HW ASIC', pts: 25 };
-        }
-        if (/adreno \(tm\) 6[456789]\d|adreno 6[456789]\d|mali-g[56]\d|uhd|geforce|radeon/.test(r)) {
-          return { tier: 'High-Perf HW ASIC', pts: 18 };
-        }
-        if (/adreno|mali|powervr/.test(r)) {
-          return { tier: 'Standard HW ASIC', pts: 12 };
-        }
-        return { tier: 'Generic GPU', pts: 15 };
-      }
-
       function analyzeHardwareAndSelectTier() {
-        var cores = navigator.hardwareConcurrency || 4;
-        var memory = navigator.deviceMemory || null;
-        var netType = conn && conn.effectiveType ? conn.effectiveType : '4g';
-        var downlink = conn && typeof conn.downlink === 'number' ? conn.downlink : 10;
-        var rtt = conn && typeof conn.rtt === 'number' ? conn.rtt : 45;
-        var saveData = conn ? !!conn.saveData : false;
-        var dpr = window.devicePixelRatio || 1;
-
-        var bench = runCpuMicroBench();
-        var gpuRenderer = detectGpuRenderer();
-        var gpuEval = scoreGpu(gpuRenderer);
-
-        var score = 0;
-        if (cores >= 8) score += 25;
-        else if (cores >= 6) score += 20;
-        else if (cores >= 4) score += 12;
-        else score += 5;
-
-        if (bench.opsPerMs >= 32000) score += 30;
-        else if (bench.opsPerMs >= 18000) score += 22;
-        else if (bench.opsPerMs >= 10000) score += 14;
-        else score += 6;
-
-        var effectiveRam = memory !== null ? memory : (bench.opsPerMs >= 24000 ? 8 : 6);
-        if (effectiveRam >= 8) score += 20;
-        else if (effectiveRam >= 6) score += 16;
-        else if (effectiveRam >= 4) score += 10;
-        else score += 4;
-
-        score += gpuEval.pts;
-
-        var tier = 'high';
-        var processorClass = 'FAST CPU (4G/5G LOW-LAG)';
-        if (score >= 75) {
-          tier = (rtt <= 60 && downlink >= 10) ? 'ultra' : 'high';
-          processorClass = 'FAST PROCESSOR (HW ASIC 60FPS)';
-        } else if (score >= 56) {
-          tier = 'high';
-          processorClass = 'HIGH-SPEED CPU (HW ASIC 720P60)';
-        } else if (score >= 40) {
-          tier = 'medium';
-          processorClass = 'MID-RANGE CPU (HW ASIC 720P30)';
-        } else {
-          tier = 'low';
-          processorClass = 'LITE PROCESSOR (HW ASIC 480P30)';
-        }
-
-        if (saveData || netType === '2g' || netType === 'slow-2g') {
-          tier = 'low';
-        } else if (netType === '3g') {
-          tier = 'medium';
-        }
-
-        window.__HW_INFO = {
-          cores: cores,
-          memory: memory !== null ? memory + ' GB' : '~' + effectiveRam + ' GB',
-          rawMemory: effectiveRam,
-          cpuOpsPerMs: bench.opsPerMs,
-          gpuRenderer: gpuRenderer,
-          gpuClass: gpuEval.tier,
-          netType: netType.toUpperCase(),
-          downlinkMbps: downlink,
-          rttMs: rtt,
-          jitterMs: 0,
-          packetLossPct: 0,
-          playoutBufferMs: 25,
-          saveData: saveData,
-          dpr: dpr,
-          refreshRateHz: 60,
-          score: score,
-          processorClass: processorClass,
-          autoRecommendedTier: tier,
-          encoderType: 'HW H.264 ASIC',
-          activeRes: 'Initializing...',
-          activeFps: 0,
-          roundTripMs: rtt
-        };
-
-        return tier;
-      }
+              var cores = navigator.hardwareConcurrency || 4;
+              var memory = navigator.deviceMemory || null;
+              var netType = conn && conn.effectiveType ? conn.effectiveType : '4g';
+              var downlink = conn && typeof conn.downlink === 'number' ? conn.downlink : 10;
+              var rtt = conn && typeof conn.rtt === 'number' ? conn.rtt : 45;
+              var saveData = conn ? !!conn.saveData : false;
+              var dpr = window.devicePixelRatio || 1;
+              var effectiveRam = memory !== null ? memory : (cores >= 8 ? 8 : 6);
+      
+              var score = 20;
+              if (cores >= 8) score += 45;
+              else if (cores >= 6) score += 36;
+              else if (cores >= 4) score += 24;
+              else score += 10;
+      
+              if (effectiveRam >= 8) score += 25;
+              else if (effectiveRam >= 6) score += 20;
+              else if (effectiveRam >= 4) score += 12;
+              else score += 5;
+      
+              var tier = 'high';
+              var processorClass = 'BARE-METAL DIRECT (HW ASIC 60FPS)';
+              if (score >= 75) {
+                tier = (rtt <= 60 && downlink >= 10) ? 'ultra' : 'high';
+              } else if (score >= 56) {
+                tier = 'high';
+                processorClass = 'BARE-METAL HIGH (HW ASIC 720P60)';
+              } else if (score >= 40) {
+                tier = 'medium';
+                processorClass = 'BARE-METAL MID (HW ASIC 720P30)';
+              } else {
+                tier = 'low';
+                processorClass = 'BARE-METAL LITE (HW ASIC 480P30)';
+              }
+      
+              if (saveData || netType === '2g' || netType === 'slow-2g') {
+                tier = 'low';
+              } else if (netType === '3g') {
+                tier = 'medium';
+              }
+      
+              window.__HW_INFO = {
+                cores: cores,
+                memory: memory !== null ? memory + ' GB' : '~' + effectiveRam + ' GB',
+                rawMemory: effectiveRam,
+                cpuOpsPerMs: 0,
+                gpuRenderer: 'HW Video ASIC (Zero-Probe)',
+                gpuClass: 'Bare-Metal Direct',
+                netType: netType.toUpperCase(),
+                downlinkMbps: downlink,
+                rttMs: rtt,
+                jitterMs: 0,
+                packetLossPct: 0,
+                playoutBufferMs: 20,
+                saveData: saveData,
+                dpr: dpr,
+                refreshRateHz: 60,
+                score: score,
+                processorClass: processorClass,
+                autoRecommendedTier: tier,
+                encoderType: 'HW H.264 ASIC',
+                activeRes: 'Initializing...',
+                activeFps: 0,
+                roundTripMs: rtt
+              };
+      
+              return tier;
+            }
 
       var tier = analyzeHardwareAndSelectTier();
       var profile = window.__QUALITY_PROFILES[tier];
@@ -215,19 +163,21 @@
                     }
                     if (msg) msg.textContent = '';
                     md.getUserMedia({
-                      video: {
-                        facingMode: { ideal: 'user' },
-                        width: { ideal: profile.width },
-                        height: { ideal: profile.height },
-                        frameRate: { ideal: profile.frameRate }
-                      },
-                      audio: {
-                        echoCancellation: window.__AUDIO_FX,
-                        noiseSuppression: window.__AUDIO_FX,
-                        autoGainControl: window.__AUDIO_FX,
-                        sampleRate: profile.audioSampleRate
-                      }
-                    }).catch(function (err) {
+                                          video: {
+                                            facingMode: { ideal: 'user' },
+                                            width: { ideal: profile.width },
+                                            height: { ideal: profile.height },
+                                            frameRate: { ideal: profile.frameRate }
+                                          },
+                                          audio: {
+                                            echoCancellation: window.__AUDIO_FX,
+                                            noiseSuppression: window.__AUDIO_FX,
+                                            autoGainControl: window.__AUDIO_FX,
+                                            channelCount: 1,
+                                            latency: 0.01,
+                                            sampleRate: profile.audioSampleRate
+                                          }
+                                        }).catch(function (err) {
                       if (err.name === 'NotAllowedError') throw err;
                       return md.getUserMedia({ video: true, audio: true });
                     }).then(function (stream) {
@@ -257,57 +207,49 @@
   <title>Live Line - Tactical A/V</title>
 
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#000432">
-  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3114/3114320.png">
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --bg: #000432;
-      --text: #ffffff;
-      --accent-green: #00E676;
-      --accent-red: #FF2D3A;
-      --border: rgba(255, 255, 255, 0.25);
-      --border-dim: rgba(255, 255, 255, 0.12);
-      --muted: rgba(255, 255, 255, 0.55);
-    }
-
-    body {
-      font-family: 'IBM Plex Sans', sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      height: 100vh;
-      margin: 0;
-      padding: 0;
-      touch-action: manipulation;
-      overflow: hidden;
-    }
-
-    #bgCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
-      display: block;
-      opacity: 0.7;
-    }
-
-    .app {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      z-index: 10;
-      width: 100vw;
-      height: 5vh;
-      min-height: 54px;
-      overflow-x: auto;
-      overflow-y: hidden;
-      background: #000432;
-      border-top: 1px solid var(--border);
-    }
+  <meta name="theme-color" content="#000000">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3114/3114320.png">
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  
+      :root {
+        --bg: #000000;
+        --text: #ffffff;
+        --accent-green: #00E676;
+        --accent-red: #FF2D3A;
+        --border: rgba(255, 255, 255, 0.16);
+        --border-dim: rgba(255, 255, 255, 0.1);
+        --muted: rgba(255, 255, 255, 0.55);
+      }
+  
+      body {
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        height: 100vh;
+        margin: 0;
+        padding: 0;
+        touch-action: manipulation;
+        overflow: hidden;
+      }
+  
+      #bgCanvas {
+        display: none !important;
+      }
+  
+      .app {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        z-index: 10;
+        width: 100vw;
+        height: 5vh;
+        min-height: 54px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        background: #000000;
+        border-top: 1px solid var(--border);
+      }
     .app::-webkit-scrollbar { height: 4px; }
         .video-label, .hw-hud-btn, .status-bar, .waveform, #cutCallBtn { display: none !important; }
     .app::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); }
@@ -377,8 +319,8 @@
 
     .fullscreen-video-container { position: fixed; top: 0; left: 0; z-index: 1; width: 100vw; height: 100vh; height: 100dvh; background: #000; contain: strict; }
     .video-grid { display: flex; flex-wrap: wrap; width: 100%; height: 100%; gap: 0; align-content: flex-start; }
-    .video-wrapper { position: relative; border: 1px solid rgba(0,4,50,0.5); background: #000; overflow: hidden; display: flex; justify-content: center; align-items: center; contain: layout paint; }
-    .video-wrapper.active { border-color: var(--text); }
+    .video-wrapper { position: relative; border: 0; background: #000; overflow: hidden; display: flex; justify-content: center; align-items: center; contain: layout paint; }
+        .video-wrapper.active { border: 0; }
         .video-wrapper.screen-share video { object-fit: contain; }
     .video-wrapper video { width: 100%; height: 100%; object-fit: cover; transform: translateZ(0); will-change: transform; }
     .video-wrapper video.mirrored { transform: scaleX(-1) translateZ(0); }
@@ -572,10 +514,10 @@
   <!-- Hardware Diagnostics & 4G/5G Mobile Telemetry Modal -->
   <div class="hw-modal-backdrop" id="hwModalBackdrop">
     <div class="hw-modal">
-      <div class="hw-modal-header">
-        <span class="hw-modal-title">RTDB WEBSOCKET + 4G/5G HW ASIC ENGINE</span>
-        <button class="hw-close-btn" id="hwModalCloseBtn">CLOSE [X]</button>
-      </div>
+          <div class="hw-modal-header">
+            <span class="hw-modal-title">BARE-METAL WEBRTC ENGINE (ZERO-BLOAT)</span>
+            <button class="hw-close-btn" id="hwModalCloseBtn">CLOSE [X]</button>
+          </div>
       <div class="hw-grid">
         <div class="hw-cell full">
           <div class="hw-cell-label">Hardware Capacity & Active Offload Verdict</div>
@@ -658,42 +600,14 @@
     <span id="buzzToastText">BUZZ</span>
   </div>
 
-  <!-- Background Canvas Logic: Pauses when video is live to free 100% of GPU -->
-  <script>
-    window.__pauseBgCanvas = false;
-    (function () {
-      const canvas = document.getElementById('bgCanvas');
-      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-      if (!gl) { canvas.style.display = 'none'; return; }
-      const vsSource = `attribute vec2 aPosition; attribute float aSize; attribute float aAlpha; varying float vAlpha; uniform vec2 uResolution; void main() { vec2 clipSpace = (aPosition / uResolution) * 2.0 - 1.0; gl_Position = vec4(clipSpace * vec2(1.0, -1.0), 0.0, 1.0); gl_PointSize = aSize; vAlpha = aAlpha; }`;
-      const fsSource = `precision mediump float; varying float vAlpha; uniform vec3 uColor; void main() { vec2 coord = gl_PointCoord - vec2(0.5); float dist = length(coord); float circle = smoothstep(0.5, 0.0, dist); gl_FragColor = vec4(uColor, vAlpha * circle); }`;
-      const lineVsSource = `attribute vec2 aPosition; attribute float aAlpha; varying float vAlpha; uniform vec2 uResolution; void main() { vec2 clipSpace = (aPosition / uResolution) * 2.0 - 1.0; gl_Position = vec4(clipSpace * vec2(1.0, -1.0), 0.0, 1.0); vAlpha = aAlpha; }`;
-      const lineFsSource = `precision mediump float; varying float vAlpha; uniform vec3 uColor; void main() { gl_FragColor = vec4(uColor, vAlpha); }`;
-      function compileShader(gl, type, source) { const shader = gl.createShader(type); gl.shaderSource(shader, source); gl.compileShader(shader); return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null; }
-      function createProgram(gl, vsSource, fsSource) { const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource); const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource); const program = gl.createProgram(); gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program); return program; }
-      const pointProgram = createProgram(gl, vsSource, fsSource), lineProgram = createProgram(gl, lineVsSource, lineFsSource);
-      let width, height; function resize() { width = canvas.clientWidth = window.innerWidth; height = canvas.clientHeight = window.innerHeight; canvas.width = width * (window.devicePixelRatio || 1); canvas.height = height * (window.devicePixelRatio || 1); gl.viewport(0, 0, canvas.width, canvas.height); }
-      window.addEventListener('resize', resize); resize();
-      const NODE_COUNT = Math.min(50, Math.floor((window.innerWidth * window.innerHeight) / 16000)), LINK_DIST = 130, nodes = [];
-      for (let i = 0; i < NODE_COUNT; i++) nodes.push({ x: Math.random() * width, y: Math.random() * height, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25, size: 2 + Math.random() * 2, alpha: 0.3 + Math.random() * 0.3 });
-
-      const colorAccent = [1.0, 1.0, 1.0], pointPosBuffer = gl.createBuffer(), pointSizeBuffer = gl.createBuffer(), pointAlphaBuffer = gl.createBuffer(), linePosBuffer = gl.createBuffer(), lineAlphaBuffer = gl.createBuffer();
-      const pointAttribs = { aPosition: gl.getAttribLocation(pointProgram, 'aPosition'), aSize: gl.getAttribLocation(pointProgram, 'aSize'), aAlpha: gl.getAttribLocation(pointProgram, 'aAlpha') }, pointUniforms = { uResolution: gl.getUniformLocation(pointProgram, 'uResolution'), uColor: gl.getUniformLocation(pointProgram, 'uColor') }, lineAttribs = { aPosition: gl.getAttribLocation(lineProgram, 'aPosition'), aAlpha: gl.getAttribLocation(lineProgram, 'aAlpha') }, lineUniforms = { uResolution: gl.getUniformLocation(lineProgram, 'uResolution'), uColor: gl.getUniformLocation(lineProgram, 'uColor') };
-      function update() { for (const n of nodes) { n.x += n.vx; n.y += n.vy; if (n.x < 0 || n.x > width) n.vx *= -1; if (n.y < 0 || n.y > height) n.vy *= -1; n.x = Math.max(0, Math.min(width, n.x)); n.y = Math.max(0, Math.min(height, n.y)); } }
-      function render() { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); const linePositions = [], lineAlphas = []; for (let i = 0; i < nodes.length; i++) { for (let j = i + 1; j < nodes.length; j++) { const dx = nodes[i].x - nodes[j].x, dy = nodes[i].y - nodes[j].y, dist = Math.sqrt(dx * dx + dy * dy); if (dist < LINK_DIST) { const a = (1 - dist / LINK_DIST) * 0.25; linePositions.push(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y); lineAlphas.push(a, a); } } }
-        if (linePositions.length > 0) { gl.useProgram(lineProgram); gl.uniform2f(lineUniforms.uResolution, width, height); gl.uniform3fv(lineUniforms.uColor, colorAccent); gl.bindBuffer(gl.ARRAY_BUFFER, linePosBuffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(linePositions), gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(lineAttribs.aPosition); gl.vertexAttribPointer(lineAttribs.aPosition, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, lineAlphaBuffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lineAlphas), gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(lineAttribs.aAlpha); gl.vertexAttribPointer(lineAttribs.aAlpha, 1, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINES, 0, linePositions.length / 2); }
-        const pointPositions = [], pointSizes = [], pointAlphas = []; for (const n of nodes) { pointPositions.push(n.x, n.y); pointSizes.push(n.size * (window.devicePixelRatio || 1)); pointAlphas.push(n.alpha); }
-        gl.useProgram(pointProgram); gl.uniform2f(pointUniforms.uResolution, width, height); gl.uniform3fv(pointUniforms.uColor, colorAccent); gl.bindBuffer(gl.ARRAY_BUFFER, pointPosBuffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pointPositions), gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(pointAttribs.aPosition); gl.vertexAttribPointer(pointAttribs.aPosition, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, pointSizeBuffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pointSizes), gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(pointAttribs.aAlpha); gl.vertexAttribPointer(pointAttribs.aAlpha, 1, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.POINTS, 0, nodes.length); }
-      function loop() {
-        if (!window.__pauseBgCanvas) {
-          update();
-          render();
-        }
-        requestAnimationFrame(loop);
-      }
-      loop();
-    })();
-  </script>
+  <!-- Bare-Metal: WebGL particle loop stripped (zero idle GPU/rAF wakeups) -->
+    <script>
+      window.__pauseBgCanvas = true;
+      (function () {
+        var c = document.getElementById('bgCanvas');
+        if (c) c.remove();
+      })();
+    </script>
 
   <!-- Core App Logic (Switched to Firebase Realtime Database WebSocket Engine) -->
   <script type="module">
@@ -756,9 +670,9 @@
         }
       ],
       bundlePolicy: 'max-bundle',
-      rtcpMuxPolicy: 'require',
-      iceCandidatePoolSize: 4
-    };
+            rtcpMuxPolicy: 'require',
+            iceCandidatePoolSize: 8
+          };
 
     const BASE_ICE = servers.iceServers.slice();
     function validIce(list) {
@@ -835,39 +749,40 @@
     }
 
     function boostSdpForMobileLowLatency(sdp, profile) {
-      if (!sdp) return sdp;
-      const maxKbps = Math.max(6000, Math.round(profile.maxBitrate / 1000));
-      const startKbps = Math.round((profile.startBitrate || 700000) / 1000);
-      const minKbps = Math.round((profile.minBitrate || 250000) / 1000);
-      const vPts = new Set();
-      sdp.replace(/a=rtpmap:(\d+) (?:H264|VP8|VP9|AV1|H265)\//gi, (m, pt) => { vPts.add(pt); return m; });
-      const om = sdp.match(/a=rtpmap:(\d+) opus\/48000/i);
-      const opusPt = om ? om[1] : null;
-
-      const out = sdp.replace(/a=fmtp:(\d+) ([^\r\n]*)/g, (line, pt, params) => {
-        if (vPts.has(pt)) {
-          return `${line};x-google-start-bitrate=${startKbps};x-google-min-bitrate=${minKbps};x-google-max-bitrate=${maxKbps}`;
+          if (!sdp) return sdp;
+          const maxKbps = Math.max(6000, Math.round(profile.maxBitrate / 1000));
+          const startKbps = Math.round((profile.startBitrate || 700000) / 1000);
+          const minKbps = Math.round((profile.minBitrate || 250000) / 1000);
+          const vPts = new Set();
+          sdp.replace(/a=rtpmap:(\d+) (?:H264|VP8|VP9|AV1|H265)\//gi, (m, pt) => { vPts.add(pt); return m; });
+          const om = sdp.match(/a=rtpmap:(\d+) opus\/48000/i);
+          const opusPt = om ? om[1] : null;
+    
+          const out = sdp.replace(/a=fmtp:(\d+) ([^\r\n]*)/g, (line, pt, params) => {
+            if (vPts.has(pt)) {
+              const cleanLine = line.replace(/;x-google-(?:start|min|max)-bitrate=\d+/g, '');
+              return `${cleanLine};x-google-start-bitrate=${startKbps};x-google-min-bitrate=${minKbps};x-google-max-bitrate=${maxKbps}`;
+            }
+            if (pt === opusPt) {
+              const kv = {};
+              params.split(';').forEach((x) => { const [k, v] = x.split('='); if (k) kv[k.trim()] = v; });
+              Object.assign(kv, { minptime: '10', ptime: '10', useinbandfec: '1', usedtx: '0', stereo: '0', 'sprop-stereo': '0', cbr: '0', maxaveragebitrate: String(profile.audioBitrate || 48000) });
+              return 'a=fmtp:' + pt + ' ' + Object.entries(kv).map(([k, v]) => v === undefined ? k : k + '=' + v).join(';');
+            }
+            return line;
+          });
+          return out;
         }
-        if (pt === opusPt) {
-          const kv = {};
-          params.split(';').forEach((x) => { const [k, v] = x.split('='); if (k) kv[k.trim()] = v; });
-          Object.assign(kv, { minptime: '20', useinbandfec: '1', usedtx: '0', stereo: '0', 'sprop-stereo': '0', cbr: '0', maxaveragebitrate: String(profile.audioBitrate || 48000) });
-          return 'a=fmtp:' + pt + ' ' + Object.entries(kv).map(([k, v]) => v === undefined ? k : k + '=' + v).join(';');
+    
+        function applyCellularMicroBufferToReceiver(receiver, kind) {
+          if (!receiver) return;
+          try {
+            const targetMs = kind === 'audio' ? 20 : 30;
+            if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = targetMs / 1000;
+            if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = targetMs;
+            hwInfo.playoutBufferMs = targetMs;
+          } catch (e) {}
         }
-        return line;
-      });
-      return out;
-    }
-
-    function applyCellularMicroBufferToReceiver(receiver, kind) {
-      if (!receiver) return;
-      try {
-        if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = null;
-        if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = null;
-        const j = Math.max(hwInfo.videoJitterMs || 0, hwInfo.audioJitterMs || 0);
-        hwInfo.playoutBufferMs = Math.max(30, Math.min(100, 3 * j + 10));
-      } catch (e) {}
-    }
 
     function applySenderParameters(pc) {
       preferHardwareH264Codec(pc);
@@ -890,13 +805,13 @@
                           params.encodings[0].networkPriority = 'high';
                           params.degradationPreference = 'maintain-framerate';
                         } else {
-                          params.encodings[0].maxBitrate = currentProfile.maxBitrate;
-                          params.encodings[0].maxFramerate = currentProfile.frameRate;
-                          params.encodings[0].scaleResolutionDownBy = 1.0;
-                          params.encodings[0].priority = 'medium';
-                          params.encodings[0].networkPriority = 'medium';
-                          params.degradationPreference = currentProfile.degradation || 'maintain-framerate';
-                        }
+                                                  params.encodings[0].maxBitrate = currentProfile.maxBitrate;
+                                                  params.encodings[0].maxFramerate = currentProfile.frameRate;
+                                                  params.encodings[0].scaleResolutionDownBy = 1.0;
+                                                  params.encodings[0].priority = 'high';
+                                                  params.encodings[0].networkPriority = 'high';
+                                                  params.degradationPreference = currentProfile.degradation || 'maintain-framerate';
+                                                }
             sender.setParameters(params).catch(() => {});
           } catch (e) {}
         } else if (sender.track.kind === 'audio') {
@@ -942,9 +857,11 @@
       setTimeout(refreshHardwareTelemetryUI, 300);
     }
 
-    function refreshHardwareTelemetryUI() {
-      const vTrack = localStream && localStream.getVideoTracks()[0];
-      const settings = vTrack && typeof vTrack.getSettings === 'function' ? vTrack.getSettings() : {};
+    function refreshHardwareTelemetryUI(force = false) {
+          const modalEl = document.getElementById('hwModalBackdrop');
+          if (!force && (!modalEl || !modalEl.classList.contains('open'))) return;
+          const vTrack = localStream && localStream.getVideoTracks()[0];
+          const settings = vTrack && typeof vTrack.getSettings === 'function' ? vTrack.getSettings() : {};
       const actualW = localVideo.videoWidth || settings.width || currentProfile.width;
       const actualH = localVideo.videoHeight || settings.height || currentProfile.height;
       const actualFps = settings.frameRate ? Math.round(settings.frameRate) : currentProfile.frameRate;
@@ -1004,12 +921,13 @@
     }
 
     let congestionStrikes = 0;
-    function startAdaptiveMonitor() {
-      setInterval(async () => {
-        let cpuOrBandwidthLimited = false;
-                var connectedPeers = 0;
-
-        for (const uid in peers) {
+        function startAdaptiveMonitor() {
+          setInterval(async () => {
+            if (!isCommsLive || (typeof tabHidden !== 'undefined' && tabHidden)) return;
+            let cpuOrBandwidthLimited = false;
+                    var connectedPeers = 0;
+    
+            for (const uid in peers) {
           const pc = peers[uid];
           if (!pc || pc.connectionState !== 'connected') continue;
                     connectedPeers++;
@@ -1100,9 +1018,9 @@
     const hwModalCloseBtn = document.getElementById('hwModalCloseBtn');
 
     hwHudBtn.addEventListener('click', () => {
-      refreshHardwareTelemetryUI();
-      hwModalBackdrop.classList.add('open');
-    });
+          hwModalBackdrop.classList.add('open');
+          refreshHardwareTelemetryUI(true);
+        });
     hwModalCloseBtn.addEventListener('click', () => {
       hwModalBackdrop.classList.remove('open');
     });
@@ -2301,27 +2219,26 @@
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
-      try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
-
-      refreshHardwareTelemetryUI();
-
-      measureScreenRefreshRate().then((hz) => {
-        hwInfo.refreshRateHz = hz;
-        refreshHardwareTelemetryUI();
-      });
-
-      const mediaPromise = (window.__earlyMediaPromise || navigator.mediaDevices.getUserMedia({
-              video: {
-                facingMode: { ideal: 'user' },
-                width: { ideal: currentProfile.width },
-                height: { ideal: currentProfile.height },
-                frameRate: { ideal: currentProfile.frameRate }
-              },
-              audio: { echoCancellation: window.__AUDIO_FX, noiseSuppression: window.__AUDIO_FX, sampleRate: currentProfile.audioSampleRate }
-            })).catch(() => null).then((full) => full || navigator.mediaDevices.getUserMedia({
-              video: false,
-              audio: { echoCancellation: window.__AUDIO_FX, noiseSuppression: window.__AUDIO_FX, sampleRate: currentProfile.audioSampleRate }
-            }).catch(() => null));
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!audioCtx && AC) {
+              try { audioCtx = new AC({ latencyHint: 'interactive' }); }
+              catch (e1) { audioCtx = new AC(); }
+            }
+          } catch (e) {}
+    
+          const mediaPromise = (window.__earlyMediaPromise || navigator.mediaDevices.getUserMedia({
+                  video: {
+                    facingMode: { ideal: 'user' },
+                    width: { ideal: currentProfile.width },
+                    height: { ideal: currentProfile.height },
+                    frameRate: { ideal: currentProfile.frameRate }
+                  },
+                  audio: { echoCancellation: window.__AUDIO_FX, noiseSuppression: window.__AUDIO_FX, channelCount: 1, latency: 0.01, sampleRate: currentProfile.audioSampleRate }
+                })).catch(() => null).then((full) => full || navigator.mediaDevices.getUserMedia({
+                  video: false,
+                  audio: { echoCancellation: window.__AUDIO_FX, noiseSuppression: window.__AUDIO_FX, channelCount: 1, latency: 0.01, sampleRate: currentProfile.audioSampleRate }
+                }).catch(() => null));
 
       const mediaReadyPromise = (async () => {
         const mediaResult = await mediaPromise;

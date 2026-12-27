@@ -3,8 +3,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <script>
-    // 4G/5G CELLULAR ZERO-BUFFERBLOAT & HARDWARE ASIC ENGINE
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://trinity-os-8edd0-default-rtdb.asia-southeast1.firebasedatabase.app">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js">
+    <script>
+      // 4G/5G CELLULAR ZERO-BUFFERBLOAT & HARDWARE ASIC ENGINE
     // Fires camera request in the first tick before Firebase modules download.
     (function () {
       var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -18,9 +22,9 @@
           width: 1920,
           height: 1080,
           frameRate: 60,
-          maxBitrate: isCellular ? 3500000 : 6000000,
-          minBitrate: 300000,
-          startBitrate: 1800000,
+          maxBitrate: isCellular ? 5000000 : 8000000,
+                    minBitrate: 300000,
+                    startBitrate: 2500000,
           audioSampleRate: 48000,
           audioBitrate: 96000,
           degradation: 'maintain-framerate',
@@ -32,9 +36,9 @@
           width: 1280,
           height: 720,
           frameRate: 60,
-          maxBitrate: isCellular ? 2200000 : 3500000,
-          minBitrate: 250000,
-          startBitrate: 1400000,
+          maxBitrate: isCellular ? 3000000 : 5000000,
+                    minBitrate: 250000,
+                    startBitrate: 1800000,
           audioSampleRate: 48000,
           audioBitrate: 64000,
           degradation: 'maintain-framerate',
@@ -46,9 +50,9 @@
           width: 1280,
           height: 720,
           frameRate: 30,
-          maxBitrate: 1400000,
-          minBitrate: 200000,
-          startBitrate: 900000,
+          maxBitrate: 1800000,
+                    minBitrate: 200000,
+                    startBitrate: 1100000,
           audioSampleRate: 48000,
           audioBitrate: 48000,
           degradation: 'maintain-framerate',
@@ -672,7 +676,7 @@
       ],
       bundlePolicy: 'max-bundle',
             rtcpMuxPolicy: 'require',
-            iceCandidatePoolSize: 8
+                        iceCandidatePoolSize: 1
           };
 
     const BASE_ICE = servers.iceServers.slice();
@@ -697,10 +701,23 @@
         clearTimeout(t);
         if (!r.ok || r.status === 204) return;
         const list = validIce((await r.json()).iceServers);
-        if (list.some((x) => x.username)) servers.iceServers = list;
-      } catch (e) {}
-    }
-    const turnReady = refreshTurn();
+        if (list.some((x) => x.username)) {
+                  servers.iceServers = list;
+                  localStorage.setItem('iceCache', JSON.stringify({ t: Date.now(), list }));
+                }
+              } catch (e) {}
+            }
+            let turnCached = false;
+            try {
+              const saved = JSON.parse(localStorage.getItem('iceCache'));
+              const list = saved && Date.now() - saved.t < 3600000 ? validIce(saved.list) : [];
+              if (list.length) {
+                servers.iceServers = list;
+                turnCached = true;
+              }
+            } catch (e) {}
+            const turnFetch = refreshTurn();
+            const turnReady = turnCached ? Promise.resolve() : turnFetch;
     setInterval(refreshTurn, 6 * 3600 * 1000);
     const wakeServer = () => fetch(GLITCH_WORKER_URL + '/', { mode: 'no-cors' }).catch(() => {});
     wakeServer();
@@ -730,11 +747,17 @@
 
     function preferHardwareH264Codec(pc) {
       try {
-        if (!RTCRtpSender.getCapabilities) return;
-        const caps = RTCRtpSender.getCapabilities('video');
-        if (!caps || !caps.codecs) return;
-
-        const h264Codecs = caps.codecs.filter(c => c.mimeType.toLowerCase() === 'video/h264');
+        if (!window.RTCRtpReceiver || !RTCRtpReceiver.getCapabilities) return;
+                const caps = RTCRtpReceiver.getCapabilities('video');
+                if (!caps || !caps.codecs) return;
+        
+                // packetization-mode=1 first, then High > Main > Baseline (more quality per bit)
+                const rank = (c) => {
+                  const f = (c.sdpFmtpLine || '').toLowerCase();
+                  const p = (f.match(/profile-level-id=([0-9a-f]{2})/) || [])[1];
+                  return (f.includes('packetization-mode=1') ? 0 : 10) + (p === '64' ? 0 : p === '4d' ? 1 : 2);
+                };
+                const h264Codecs = caps.codecs.filter(c => c.mimeType.toLowerCase() === 'video/h264').sort((a, b) => rank(a) - rank(b));
         const otherCodecs = caps.codecs.filter(c => c.mimeType.toLowerCase() !== 'video/h264');
 
         if (h264Codecs.length > 0) {
@@ -778,8 +801,8 @@
         function applyCellularMicroBufferToReceiver(receiver, kind) {
           if (!receiver) return;
           try {
-            const targetMs = kind === 'audio' ? 20 : 30;
-            if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = targetMs / 1000;
+            const targetMs = kind === 'audio' ? 20 : 0;
+                        if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = targetMs / 1000;
             if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = targetMs;
             hwInfo.playoutBufferMs = targetMs;
           } catch (e) {}
@@ -806,8 +829,9 @@
                           params.encodings[0].networkPriority = 'high';
                           params.degradationPreference = 'maintain-framerate';
                         } else {
-                                                  params.encodings[0].maxBitrate = currentProfile.maxBitrate;
-                                                  params.encodings[0].maxFramerate = currentProfile.frameRate;
+                                                  var nPeers = Math.max(1, Object.keys(peers).length);
+                                                                                                    params.encodings[0].maxBitrate = Math.round(currentProfile.maxBitrate / Math.sqrt(nPeers));
+                                                                                                    params.encodings[0].maxFramerate = nPeers > 2 ? Math.min(30, currentProfile.frameRate) : currentProfile.frameRate;
                                                   params.encodings[0].scaleResolutionDownBy = 1.0;
                                                   params.encodings[0].priority = 'high';
                                                   params.encodings[0].networkPriority = 'high';
@@ -941,8 +965,8 @@
                     ? `HW ASIC (${report.encoderImplementation})`
                     : `SW (${report.encoderImplementation})`;
                 }
-                if (report.qualityLimitationReason === 'cpu' || report.qualityLimitationReason === 'bandwidth') {
-                  cpuOrBandwidthLimited = true;
+                if (report.qualityLimitationReason === 'cpu') {
+                                  cpuOrBandwidthLimited = true;
                 }
               }
               if (report.type === 'remote-inbound-rtp' && report.kind === 'video' && typeof report.fractionLost === 'number' && report.fractionLost > 0.08) {
@@ -979,7 +1003,6 @@
               const lc = stats.get(pair.localCandidateId), rc = stats.get(pair.remoteCandidateId);
               const isRelay = (lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay');
               hwInfo.pathType = isRelay ? 'RELAY' : 'DIRECT';
-              if (hwInfo.roundTripMs > 220) cpuOrBandwidthLimited = true;
             }
 
 
@@ -1096,7 +1119,8 @@
       }
       if (peers[uid]) {
         if (peers[uid].connectionState !== 'closed') peers[uid].close();
-        delete peers[uid];
+                delete peers[uid];
+                Object.values(peers).forEach(applySenderParameters);
       }
     }
 
@@ -1835,7 +1859,7 @@
       let pc;
       try { pc = new RTCPeerConnection(servers); }
       catch (e) { pc = new RTCPeerConnection({ ...servers, iceServers: BASE_ICE }); }
-      candidateQueues[targetUid] = [];
+            candidateQueues[targetUid] = candidateQueues[targetUid] || [];
 
       if (localStream) {
         localStream.getTracks().forEach(track => {
@@ -1994,8 +2018,8 @@
           reconnectAttempts[targetUid] = 0;
                     if (localStream) localStream.getTracks().forEach(function (t) { if (!pc.getSenders().some(function (s) { return s.track === t; })) setPeerTrack(pc, t.kind, t); });
                               if (screenTrack) setPeerVideoTrack(pc, screenTrack);
-          applySenderParameters(pc);
-          if (reconnectTimers[targetUid]) {
+          Object.values(peers).forEach(applySenderParameters);
+                    if (reconnectTimers[targetUid]) {
             clearTimeout(reconnectTimers[targetUid]);
             delete reconnectTimers[targetUid];
           }
@@ -2164,14 +2188,21 @@
       });
     }
 
-    async function initiateCall(targetUid) {
-      await Promise.race([turnReady, new Promise((r) => setTimeout(r, 1500))]);
-      const pc = createPeer(targetUid);
-      const offer = await pc.createOffer();
-      offer.sdp = boostSdpForMobileLowLatency(offer.sdp, currentProfile);
-      await pc.setLocalDescription(offer);
-      await sendSignalToPeer(targetUid, 'offer', offer);
-    }
+    const dialing = {};
+        async function initiateCall(targetUid) {
+          if (dialing[targetUid]) return;
+          dialing[targetUid] = true;
+          try {
+            await Promise.race([turnReady, new Promise((r) => setTimeout(r, 600))]);
+            const pc = createPeer(targetUid);
+            const offer = await pc.createOffer();
+            offer.sdp = boostSdpForMobileLowLatency(offer.sdp, currentProfile);
+            await pc.setLocalDescription(offer);
+            sendSignalToPeer(targetUid, 'offer', offer);
+          } finally {
+            delete dialing[targetUid];
+          }
+        }
 
     async function subscribeToPush() {
           if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
@@ -2209,13 +2240,11 @@
             targetSubs.push(snap.val().subscription);
           }
         }
-        for (const subStr of targetSubs) {
-          await fetch(GLITCH_WORKER_URL + '/buzz', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ subscription: JSON.parse(subStr), senderName: myName })
-          });
-        }
+        await Promise.all(targetSubs.map((subStr) => fetch(GLITCH_WORKER_URL + '/buzz', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ subscription: JSON.parse(subStr), senderName: myName })
+                }).catch(() => {})));
       } catch (e) {}
     }
 
@@ -2268,11 +2297,15 @@
       })();
 
       // Clear any leftover signals/buzzes in our RTDB inbox and assign next ID in parallel
-      const idPromise = mediaPromise.then(() => Promise.all([
-              remove(ref(rtdb, 'family_signals/' + myUid)).catch(() => {}),
-              remove(ref(rtdb, 'family_buzz/' + myUid)).catch(() => {}),
-              get(ref(rtdb, 'family_presence'))
-            ])).then(([, , presenceSnap]) => {
+      // Clearing the inbox now opens the database socket while the camera is still warming up
+            const inboxCleared = Promise.all([
+                    remove(ref(rtdb, 'family_signals/' + myUid)).catch(() => {}),
+                    remove(ref(rtdb, 'family_buzz/' + myUid)).catch(() => {})
+                  ]);
+            const idPromise = mediaPromise.then(() => Promise.all([
+                    inboxCleared,
+                    get(ref(rtdb, 'family_presence'))
+                  ])).then(([, presenceSnap]) => {
         let maxId = 0;
         const now = Date.now();
         const allNodes = presenceSnap.val() || {};

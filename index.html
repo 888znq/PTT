@@ -808,9 +808,24 @@
           } catch (e) {}
         }
 
-    function applySenderParameters(pc) {
-      preferHardwareH264Codec(pc);
-      pc.getSenders().forEach((sender) => {
+    function preferRedAudio(pc) {
+          try {
+            const codecs = RTCRtpReceiver.getCapabilities('audio').codecs;
+            const isRed = (c) => c.mimeType.toLowerCase() === 'audio/red';
+            if (!codecs.some(isRed)) return;
+            const ordered = [...codecs.filter(isRed), ...codecs.filter((c) => !isRed(c))];
+            pc.getTransceivers().forEach((t) => {
+              if (t.receiver && t.receiver.track && t.receiver.track.kind === 'audio' && t.setCodecPreferences) {
+                t.setCodecPreferences(ordered);
+              }
+            });
+          } catch (e) {}
+        }
+    
+        function applySenderParameters(pc) {
+          preferHardwareH264Codec(pc);
+          preferRedAudio(pc);
+          pc.getSenders().forEach((sender) => {
         if (!sender.track) return;
         if (sender.track.kind === 'video') {
           try {
